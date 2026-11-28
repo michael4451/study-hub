@@ -74,11 +74,12 @@
     reactions: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
     read: '<path d="M2 5c3-1.5 6.5-1.5 10 1 3.5-2.5 7-2.5 10-1v14c-3-1.5-6.5-1.5-10 1-3.5-2.5-7-2.5-10-1z"/><path d="M12 6v14"/>',
     figures: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/>',
+    game: '<path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r=".9"/><circle cx="17.5" cy="13" r=".9"/><path d="M7 6h10a5 5 0 0 1 5 5v1a4 4 0 0 1-7 2.6l-.6-.6h-4.8l-.6.6A4 4 0 0 1 2 12v-1a5 5 0 0 1 5-5z"/>',
     progress: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   };
   const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
   const NAV = [
-    ['today', 'Today'], ['practice', 'Problems'], ['concepts', 'Concepts'], ['reactions', 'Reactions'], ['read', 'Read'], ['figures', 'Figures & tables'], ['progress', 'Progress'],
+    ['today', 'Today'], ['game', 'Quest'], ['practice', 'Problems'], ['concepts', 'Concepts'], ['reactions', 'Reactions'], ['read', 'Read'], ['figures', 'Figures & tables'], ['progress', 'Progress'],
   ];
 
   function applyTheme() {
@@ -142,7 +143,7 @@
     const parts = (location.hash.slice(2) || 'today').split('/');
     const main = $('#main'); main.innerHTML = ''; window.scrollTo(0, 0);
     const r = parts[0];
-    const views = { today: viewToday, practice: viewPractice, concepts: viewConcepts, reactions: viewReactions, read: viewRead, figures: viewFigures, progress: viewProgress, session: viewSession, sprint: viewSprint, ref: viewRef };
+    const views = { today: viewToday, practice: viewPractice, concepts: viewConcepts, reactions: viewReactions, read: viewRead, figures: viewFigures, game: (m, a) => window.OCGame && window.OCGame.view(m, a, gameAPI()), progress: viewProgress, session: viewSession, sprint: viewSprint, ref: viewRef };
     (views[r] || viewToday)(main, parts.slice(1));
     updateSide();
   }
@@ -152,6 +153,15 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (keyHandler) keyHandler(e);
   });
+
+  // what the game (js/game.js) may use from the app
+  function gameAPI() {
+    return {
+      H, fmt, esc, St, mcqs, rxs, cards, CH, chMeta, toast, route,
+      setKeys: fn => { keyHandler = fn; },
+      setCleanup: fn => { const prev = cleanup; cleanup = () => { prev && prev(); fn(); }; },
+    };
+  }
 
   // ------------------------------------------------------------------ helpers
   function chStats(ch) {
