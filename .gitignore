@@ -1,0 +1,10 @@
+# Books stay on your devices – never uploaded to GitHub.
+PDFs/
+*.pdf
+Organic Chemistry Learning App/Book/
+Organic Chemistry Learning App/app/book/
+
+# Local-only helpers
+.claude/
+*/.claude/
+node_modules/

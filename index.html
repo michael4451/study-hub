@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1116" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Study Hub">
+<title>Study Hub</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+  :root {
+    --bg: #f4f5f8; --card: #ffffff; --ink: #171a21; --mut: #626a78; --line: #e1e4ea; --soft: #eef0f4;
+    --acc: #3b5bdb; --ok: #18855b; --warn: #b5590a; --bad: #c0392b;
+    --shadow: 0 1px 2px rgba(20,24,40,.06), 0 6px 20px rgba(20,24,40,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1116; --card: #181b22; --ink: #e8eaef; --mut: #9aa1ad; --line: #2a2e38; --soft: #20242d;
+      --acc: #7c95ff; --ok: #4cc38a; --warn: #f0a050; --bad: #ff7a6b; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  h1 { margin: 0; font-size: 32px; letter-spacing: -.02em; }
+  .sub { color: var(--mut); margin: 4px 0 0; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; color: var(--mut); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mut); }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--mut); margin: 34px 0 12px; font-weight: 700; }
+
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .app { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); color: inherit; text-decoration: none; transition: transform .15s, box-shadow .15s; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  .app::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--c); }
+  a.app:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(20,24,40,.08), 0 12px 30px rgba(20,24,40,.10); }
+  a.app:active { transform: scale(.985); }
+  .app .top { display: flex; align-items: center; gap: 12px; }
+  .ico { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 24px; background: color-mix(in srgb, var(--c) 14%, transparent); flex: none; }
+  .app h3 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+  .app .what { color: var(--mut); font-size: 13px; }
+  .app p { margin: 0; color: var(--mut); font-size: 14px; }
+  .app .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+  .tag { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--soft); color: var(--mut); }
+  .tag.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .tag.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, transparent); }
+  .app.soon { opacity: .9; }
+  .app .row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .book { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .book:first-child { border-top: 0; }
+  .book .info { flex: 1; min-width: 200px; }
+  .book .name { font-weight: 600; }
+  .book .st { font-size: 13px; color: var(--mut); }
+  .book .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 8px 13px; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; -webkit-tap-highlight-color: transparent; }
+  .btn:hover { background: var(--soft); }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 600; }
+  .btn.ghost { border-color: transparent; color: var(--mut); }
+  .btn.danger { color: var(--bad); }
+  .btn[disabled] { opacity: .5; pointer-events: none; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .box { padding: 18px; }
+  .box h3 { margin: 0 0 6px; font-size: 17px; }
+  .box p { margin: 0 0 14px; color: var(--mut); font-size: 14px; }
+  .box .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .note { font-size: 13px; color: var(--mut); margin-top: 10px; }
+  .warnbox { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+  ol.steps { margin: 0; padding-left: 20px; color: var(--mut); font-size: 14px; } ol.steps li { margin: 3px 0; }
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(12px); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-weight: 600; font-size: 14px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 50; max-width: 90vw; text-align: center; }
+  .toast.on { opacity: 1; transform: translateX(-50%); }
+  .update { display: none; margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--acc) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--acc) 35%, var(--line)); align-items: center; gap: 12px; flex-wrap: wrap; }
+  .update.on { display: flex; }
+  footer { margin-top: 40px; color: var(--mut); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="update" id="update"><span style="flex:1">A new version of Study Hub is ready.</span><button class="btn primary" id="reload">Update now</button></div>
+
+  <header>
+    <div>
+      <h1>Study Hub</h1>
+      <p class="sub" id="greet">All your study apps in one place.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <span class="pill" id="offline"><span class="dot"></span><span>Checking offline mode…</span></span>
+      <span class="pill" id="storage" hidden></span>
+    </div>
+  </header>
+
+  <div class="apps" id="apps"></div>
+
+  <h2>Books on this device</h2>
+  <div class="panel" id="books"></div>
+  <p class="note">Books are copied from your Files app into this app's own storage, once per device. They stay on your iPad and are never uploaded. Removing a book here doesn't touch the original file.</p>
+
+  <h2>Progress</h2>
+  <div class="grid2">
+    <div class="panel box" id="backupBox">
+      <h3>Back up your progress</h3>
+      <p>Progress from every app is saved on this device automatically. Make a backup file now and then (save it to iCloud Drive or OneDrive) so you can restore it if the device is reset or you switch devices.</p>
+      <div class="row">
+        <button class="btn primary" id="exp">⬇ Save backup file</button>
+        <label class="btn">⬆ Restore from file<input type="file" id="imp" accept=".json,application/json" hidden></label>
+      </div>
+      <div class="note" id="lastBackup"></div>
+    </div>
+    <div class="panel box">
+      <h3>Install on your iPad</h3>
+      <p>Install it once so it opens full-screen and works with no internet.</p>
+      <ol class="steps">
+        <li>Open this page in <b>Safari</b>.</li>
+        <li>Tap <b>Share</b> → <b>Add to Home Screen</b>.</li>
+        <li>Open <b>Study Hub</b> from the Home Screen and load your books there.</li>
+      </ol>
+      <div class="note">The Home Screen app has its own storage, separate from Safari tabs, so load the books and progress from inside the installed app.</div>
+    </div>
+  </div>
+
+  <footer>Study Hub · works offline · your data stays on this device</footer>
+</div>
+<div class="toast" id="toast"></div>
+<input type="file" id="pick" accept="application/pdf,.pdf" hidden>
+
+<script src="shared/books.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  let tt; function toast(m, ms) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms || 2600); }
+  const ls = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const fmtMB = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB';
+
+  /* ---------- the apps ---------- */
+  const APPS = [
+    { id: 'ochem', name: 'OChem Studio', what: 'Organic Chemistry · Bruice', icon: '⬡', c: '#0f9a88',
+      href: 'Organic Chemistry Learning App/OChem Studio.html', books: ['ochem'],
+      desc: 'All 2,071 book problems with spaced repetition, concept checks, reaction cards and the full book.',
+      stat: () => { const s = ls('ochem-studio.v1'); const n = s && s.srs ? Object.keys(s.srs).length : 0; return n ? n + ' items practised' : ''; } },
+    { id: 'bioc', name: 'לומדים ביוכימיה', what: 'Biochemistry · Lehninger', icon: '🧬', c: '#d6336c', rtl: true,
+      href: 'Biochemistry App/index.html', books: ['bioc-a', 'bioc-b'],
+      desc: 'Chapter summaries, flashcards with daily review, practice exams and search, linked to the book pages.',
+      stat: () => { const s = ls('bioc-study-v1'); const n = s && s.cards ? Object.keys(s.cards).length : 0; return n ? n + ' cards studied' : ''; } },
+    { id: 'qm', name: 'Quantum Workbench', what: 'Quantum Mechanics · Griffiths', icon: 'ψ', c: '#7048e8',
+      href: 'Quantum Mechanics App/app/index.html', books: ['qm'],
+      desc: 'All 491 problems with hints, steps and answer checks, plus plotters, solvers and a formula sheet.',
+      stat: () => { const s = ls('qm-workbench-v1'); const n = s && s.p ? Object.values(s.p).filter(p => p.s === 'solved').length : 0; return n ? n + ' / 491 solved' : ''; } },
+    { id: 'orb', name: 'Orbital Lab', what: 'Chemistry · spdf & orbitals', icon: '⚛', c: '#1c7ed6',
+      href: 'Chemistry Helpful App/index.html', books: [],
+      desc: 'Interactive periodic table, 3D orbital shapes, hybridization and molecule viewer. No book needed.' },
+    { id: 'bioinf', name: 'Bioinformatics', what: 'Book reader · app coming soon', icon: '🧫', c: '#e8590c', soon: true, books: ['bioinf'],
+      desc: 'The study app for this course isn\'t built yet. You can already read the book here.' },
+  ];
+
+  const bookStatus = {};
+  async function refreshStatus() {
+    await Promise.all(StudyBooks.BOOKS.map(async b => { bookStatus[b.id] = await StudyBooks.status(b); }));
+  }
+
+  function bookTag(ids) {
+    if (!ids.length) return '<span class="tag ok">✓ No book needed</span>';
+    const sts = ids.map(id => bookStatus[id] || {});
+    if (sts.every(s => s.ready)) return '<span class="tag ok">✓ Book on device</span>';
+    if (sts.some(s => s.ready || s.partial)) return '<span class="tag warn">Some book files missing</span>';
+    return '<span class="tag warn">Book not loaded yet</span>';
+  }
+
+  function renderApps() {
+    $('apps').innerHTML = APPS.map(a => {
+      const stat = a.stat ? a.stat() : '';
+      const inner = `
+        <div class="top"><div class="ico">${a.icon}</div>
+          <div><h3 ${a.rtl ? 'dir="rtl"' : ''}>${esc(a.name)}</h3><div class="what">${esc(a.what)}</div></div></div>
+        <p>${esc(a.desc)}</p>
+        ${a.soon ? `<div class="row"><button class="btn" data-read="bioinf">📖 Read the book</button></div>` : ''}
+        <div class="meta">${bookTag(a.books)}${stat ? `<span class="tag">${esc(stat)}</span>` : ''}</div>`;
+      return a.soon
+        ? `<div class="app soon" style="--c:${a.c}">${inner}</div>`
+        : `<a class="app" style="--c:${a.c}" href="${encodeURI(a.href)}">${inner}</a>`;
+    }).join('');
+    document.querySelectorAll('[data-read]').forEach(b => b.onclick = () => openBook(b.dataset.read));
+  }
+
+  function openBook(id) {
+    const st = bookStatus[id];
+    if (st && st.ready) location.href = 'shared/viewer.html?book=' + encodeURIComponent(id);
+    else { toast('Load the book first (below)'); document.querySelector(`[data-book="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
+
+  /* ---------- book library ---------- */
+  function renderBooks() {
+    $('books').innerHTML = StudyBooks.BOOKS.map(b => {
+      const s = bookStatus[b.id] || {};
+      let txt;
+      if (b.multi) txt = s.ready ? `✓ All ${s.total} files on this device` : s.have ? `${s.have} of ${s.total} files loaded — select the missing ones` : `Not loaded · select all ${s.total} PDFs from the Book folder`;
+      else txt = s.ready ? '✓ On this device' + (s.size ? ' · ' + fmtMB(s.size) : '') : 'Not loaded · pick “⁨' + b.file + '⁩”';
+      const color = s.ready ? 'var(--ok)' : s.have ? 'var(--warn)' : 'var(--mut)';
+      return `<div class="book" data-book="${b.id}">
+        <div class="info"><div class="name">${esc(b.title)}</div>
+          <div class="st" style="color:${color}" data-st>${esc(txt)}</div>
+          ${b.hint && !s.ready ? `<div class="st">${esc(b.hint)}</div>` : ''}</div>
+        <div class="acts">
+          ${s.ready && b.viewer ? `<button class="btn" data-open="${b.id}">📖 Read</button>` : ''}
+          <button class="btn ${s.ready ? '' : 'primary'}" data-load="${b.id}">${s.ready ? 'Replace…' : s.have ? 'Add missing…' : (b.multi ? 'Choose PDFs…' : 'Choose PDF…')}</button>
+          ${s.have ? `<button class="btn ghost danger" data-del="${b.id}">Remove</button>` : ''}
+        </div></div>`;
+    }).join('');
+    document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openBook(b.dataset.open));
+    document.querySelectorAll('[data-load]').forEach(b => b.onclick = () => pickFor(StudyBooks.byId(b.dataset.load)));
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      const book = StudyBooks.byId(b.dataset.del);
+      if (!confirm(`Remove “${book.title}” from this device? Your study progress is kept, and you can load the book again any time.`)) return;
+      await StudyBooks.remove(book); await refreshAll(); toast('Book removed from this device');
+    });
+  }
+
+  let picking = null;
+  function pickFor(book) {
+    picking = book;
+    const p = $('pick'); p.multiple = !!book.multi; p.value = ''; p.click();
+  }
+  $('pick').onchange = async () => {
+    const book = picking, files = [...$('pick').files]; if (!book || !files.length) return;
+    const row = document.querySelector(`[data-book="${book.id}"] [data-st]`);
+    document.querySelectorAll('[data-load],[data-del]').forEach(b => b.disabled = true);
+    try {
+      const r = await StudyBooks.addFiles(book, files, m => { row.textContent = m; row.style.color = 'var(--acc)'; });
+      await refreshAll();
+      if (!r.saved) toast('Those files don\'t look like this book. Try again.', 4000);
+      else toast(`Saved ${r.saved} file${r.saved > 1 ? 's' : ''}${r.skipped.length ? ` · ${r.skipped.length} skipped` : ''}`);
+    } catch (e) {
+      await refreshAll(); toast('Could not save: ' + e.message, 5000);
+    }
+  };
+
+  /* ---------- backup ---------- */
+  const PREFIXES = ['ochem-studio', 'oc.', 'bioc-', 'qm-', 'studyhub-'];
+  const mine = k => PREFIXES.some(p => k.startsWith(p));
+  function stamp() { const d = new Date(); const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
+  $('exp').onclick = async () => {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (mine(k)) data[k] = localStorage.getItem(k); }
+    const text = JSON.stringify({ kind: 'study-hub-backup', version: 1, created: new Date().toISOString(), data }, null, 1);
+    const name = `study-hub-backup-${stamp()}.json`;
+    const file = new File([text], name, { type: 'application/json' });
+    const ios = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    try {
+      if (ios && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });   // → "Save to Files"
+      } else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+      localStorage.setItem('studyhub-lastbackup', Date.now());
+      showLastBackup(); toast('Backup file created');
+    } catch (e) { if (e.name !== 'AbortError') toast('Could not create the backup: ' + e.message, 4000); }
+  };
+  $('imp').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    let o; try { o = JSON.parse(await f.text()); } catch (er) { toast('That file is not a backup', 4000); return; }
+    let entries;
+    if (o && o.kind === 'study-hub-backup' && o.data) entries = Object.entries(o.data);
+    // Also accept the single-app backups the apps make themselves.
+    else if (o && o.srs) entries = [['ochem-studio.v1', JSON.stringify(o)]];
+    else if (o && o.cards && o.quiz) entries = [['bioc-study-v1', JSON.stringify(o)]];
+    else if (o && o.p && o.days !== undefined) entries = [['qm-workbench-v1', JSON.stringify(o)]];
+    else { toast('That file is not a Study Hub backup', 4000); return; }
+    const when = o.created ? ' from ' + new Date(o.created).toLocaleString() : '';
+    if (!confirm(`Restore progress${when}? This replaces the progress currently on this device for the apps in the file.`)) return;
+    entries.filter(([k]) => mine(k) && k !== 'studyhub-lastbackup').forEach(([k, v]) => localStorage.setItem(k, v));
+    renderApps(); toast('Progress restored');
+  };
+  function showLastBackup() {
+    const t = +localStorage.getItem('studyhub-lastbackup') || 0;
+    const days = t ? Math.floor((Date.now() - t) / 864e5) : null;
+    $('lastBackup').textContent = t ? `Last backup: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago'}.` : 'No backup made on this device yet.';
+    $('backupBox').classList.toggle('warnbox', !t || days > 14);
+  }
+
+  /* ---------- offline + storage status ---------- */
+  async function showOffline() {
+    const el = $('offline'); const dot = el.firstElementChild, txt = el.lastElementChild;
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:') { dot.className = 'dot warn'; txt.textContent = 'Offline mode needs the web version'; return; }
+    try {
+      await navigator.serviceWorker.ready;
+      const keys = await caches.keys();
+      const ok = keys.some(k => k.startsWith('studyhub-'));
+      dot.className = 'dot ' + (ok ? 'ok' : 'warn');
+      txt.textContent = ok ? 'Ready to use offline' : 'Preparing offline copy…';
+      if (!ok) setTimeout(showOffline, 3000);
+    } catch (e) { dot.className = 'dot warn'; txt.textContent = 'Offline mode unavailable'; }
+  }
+  async function showStorage() {
+    const s = await StudyBooks.storageInfo(); if (!s || !s.usage) return;
+    const el = $('storage'); el.hidden = false;
+    el.textContent = `${fmtMB(s.usage)} stored${s.persisted ? ' · kept permanently' : ''}`;
+  }
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const waiting = w => { $('update').classList.add('on'); $('reload').onclick = () => w.postMessage('skip'); };
+      if (reg.waiting && navigator.serviceWorker.controller) waiting(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w && w.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) waiting(w);
+          if (w.state === 'activated') showOffline();
+        });
+      });
+    }).catch(() => { });
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
+
+  const h = new Date().getHours();
+  $('greet').textContent = (h < 5 ? 'Up late? ' : h < 12 ? 'Good morning. ' : h < 18 ? 'Good afternoon. ' : 'Good evening. ') + 'Pick a subject to study.';
+
+  async function refreshAll() { await refreshStatus(); renderApps(); renderBooks(); showStorage(); }
+  renderApps(); renderBooks(); showLastBackup(); showOffline();
+  refreshAll();
+  window.addEventListener('pageshow', e => { if (e.persisted) refreshAll(); });
+})();
+</script>
+</body>
+</html>

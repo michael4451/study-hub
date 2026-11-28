@@ -1,0 +1,217 @@
+// Authored study content — Chapters 15–21
+OC_ADD(15, {
+  mcq: [
+    ['Relative reactivity of carboxylic acid derivatives toward nucleophilic acyl substitution:', ['acyl chloride > anhydride > ester ≈ acid > amide', 'amide > ester > anhydride > acyl chloride', 'ester > acyl chloride > amide > anhydride', 'all equal'], 0, 'The weaker the base attached to the acyl group (Cl^− weakest), the more reactive the derivative, and the better that group leaves from the tetrahedral intermediate.'],
+    ['Key intermediate of nucleophilic acyl substitution?', ['a tetrahedral intermediate', 'a carbocation', 'an enolate', 'a radical'], 0, 'Addition of the nucleophile to C=O, then elimination of the leaving group (addition–elimination).'],
+    ['A nucleophilic acyl substitution is favorable when…', ['the incoming nucleophile is a stronger base than the leaving group', 'the leaving group is a stronger base than the nucleophile', 'both are equally basic', 'the solvent is nonpolar'], 0, 'The tetrahedral intermediate expels the weaker base. So an acyl chloride can be turned into an ester, but an ester cannot be turned into an acyl chloride.'],
+    ['Fischer esterification is…', ['acid-catalysed and reversible; excess alcohol or removing water drives it', 'irreversible', 'base-catalysed', 'done with NaOH'], 0, 'RCOOH + R′OH ⇌ RCOOR′ + H_2O (H^+ catalyst).'],
+    ['Why is saponification (ester hydrolysis in NaOH) irreversible?', ['the carboxylic acid is deprotonated to a carboxylate, which no longer reacts with alcohol', 'NaOH is consumed by water', 'esters are unreactive', 'it produces gas'], 0, 'The final acid–base step pulls the equilibrium completely.'],
+    ['Why are amides so unreactive?', ['N lone-pair delocalization into C=O gives the C–N bond partial double-bond character', 'amides have no C=O', 'nitrogen is more electronegative than oxygen', 'they are always protonated'], 0, 'Amide hydrolysis requires strong acid or base and heating.'],
+    ['Thionyl chloride (SOCl_2) converts a carboxylic acid into…', ['an acyl chloride', 'an ester', 'an amide', 'an anhydride'], 0, 'Activates the acid; the acyl chloride can then make esters, amides, anhydrides, ketones (Friedel–Crafts), etc.'],
+    ['Nitrile hydrolysis (H_3O^+, heat) gives…', ['a carboxylic acid (via an amide)', 'an amine', 'an aldehyde', 'an alcohol'], 0, 'RC≡N -> RCONH_2 -> RCOOH + NH_4^+.'],
+    ['An acid anhydride reacts with an amine (2 equiv) to give…', ['an amide + a carboxylate ammonium salt', 'an ester', 'an imine', 'no reaction'], 0, 'The second equivalent of amine neutralizes the carboxylic acid formed.'],
+    ['How does an ester become a different ester?', ['transesterification with an excess of another alcohol (acid or base catalysis)', 'treatment with SOCl_2', 'reduction', 'decarboxylation'], 0, 'Reversible; excess alcohol drives it.'],
+    ['DCC is used in amide synthesis to…', ['activate the carboxylic acid (turn OH into a good leaving group)', 'protect the amine', 'act as a base only', 'reduce the acid'], 0, 'It forms an O-acylisourea; the byproduct is dicyclohexylurea.'],
+  ],
+  cards: [
+    ['General rule for nucleophilic acyl substitution', 'Reaction goes if the new group (Nu) is a stronger base than the leaving group, or if the tetrahedral intermediate can expel the weaker base.'],
+    ['Leaving-group basicity (pK_a of conjugate acid)', 'Cl^− (HCl, −7) · RCOO^− (~5) · RO^− (~15–16) · NH_2^− (~36)'],
+    ['Penicillin’s reactivity', 'Its strained β-lactam (four-membered cyclic amide) acylates a bacterial transpeptidase. Penicillinase destroys the ring.'],
+  ],
+  rx: [
+    ['CH_3COOH', 'CH_3CH_2OH, H^+ (cat.), heat', 'CH_3COOCH_2CH_3 + H_2O', 'Reversible; tetrahedral intermediate.', 'Fischer esterification'],
+    ['CH_3COCl', 'CH_3OH (pyridine)', 'CH_3COOCH_3', 'Acyl chloride -> ester; HCl is scavenged by pyridine.', 'Alcoholysis of an acyl chloride'],
+    ['CH_3COCl', 'excess (CH_3)_2NH', 'CH_3CON(CH_3)_2', 'Second equivalent of amine neutralizes HCl.', 'Aminolysis'],
+    ['CH_3COOCH_2CH_3', '1. NaOH, H_2O, heat  2. H_3O^+', 'CH_3COOH + CH_3CH_2OH', 'Irreversible because the carboxylate forms.', 'Saponification'],
+    ['RCOOH', 'SOCl_2', 'RCOCl', 'Activation of a carboxylic acid.', 'Acyl chloride formation'],
+    ['RC≡N', 'H_3O^+, heat', 'RCOOH', 'Via the amide.', 'Nitrile hydrolysis'],
+    ['RCONH_2', 'H_3O^+, heat (long)', 'RCOOH + NH_4^+', 'Amides need forcing conditions.', 'Amide hydrolysis'],
+    ['(CH_3CO)_2O', 'C_6H_5OH', 'C_6H_5OCOCH_3 + CH_3COOH', 'Anhydride acylates the phenol (aspirin synthesis is the same idea).', 'Acylation with an anhydride'],
+  ],
+});
+
+OC_ADD(16, {
+  mcq: [
+    ['Aldehydes are generally more reactive than ketones toward nucleophilic addition because…', ['they have less steric hindrance and less electron donation to the carbonyl carbon', 'aldehydes are more stable', 'ketones have no carbonyl', 'aldehydes are aromatic'], 0, 'Alkyl groups donate electrons and crowd the carbonyl carbon.'],
+    ['A Grignard reagent + formaldehyde, then H_3O^+, gives…', ['a primary alcohol', 'a secondary alcohol', 'a tertiary alcohol', 'a ketone'], 0, 'Formaldehyde -> 1°; other aldehydes -> 2°; ketones -> 3°; CO_2 -> carboxylic acid.'],
+    ['An ester + excess Grignard reagent, then H_3O^+, gives…', ['a tertiary alcohol with two identical R groups from the Grignard', 'a ketone', 'an aldehyde', 'a primary alcohol'], 0, 'The first equivalent substitutes (ketone forms); the ketone is more reactive and adds a second equivalent.'],
+    ['DIBALH at −78 °C converts an ester into…', ['an aldehyde', 'a primary alcohol', 'a carboxylic acid', 'an ether'], 0, 'The tetrahedral intermediate is stable at low temperature until workup. LiAlH_4 would reduce it to the alcohol.'],
+    ['LiAlH_4 reduces an amide to…', ['an amine', 'an alcohol', 'an aldehyde', 'a nitrile'], 0, 'The C=O becomes CH_2: RCONR′_2 -> RCH_2NR′_2.'],
+    ['An aldehyde + a primary amine (mildly acidic, pH ≈ 4–5) gives…', ['an imine (C=N–R)', 'an enamine', 'an amide', 'an acetal'], 0, 'Too acidic: the amine is protonated (no nucleophile). Too basic: OH cannot be protonated to leave.'],
+    ['A ketone + a secondary amine (acid catalyst) gives…', ['an enamine', 'an imine', 'an amide', 'a hydrate'], 0, 'The iminium ion has no N–H to lose, so an α-hydrogen is lost instead.'],
+    ['The Wittig reaction converts a C=O into…', ['a C=C (using a phosphonium ylide)', 'a C–OH', 'a CH_2', 'an epoxide'], 0, 'The driving force is the very strong P=O bond in Ph_3P=O. Via an oxaphosphetane intermediate.'],
+    ['Acetals are used as protecting groups for aldehydes/ketones because they are…', ['stable to bases and nucleophiles, but removed by aqueous acid', 'stable to acid', 'reactive toward Grignards', 'only formed in base'], 0, 'Formed with a diol (e.g., ethylene glycol) and acid with water removal; hydrolysed back with H_3O^+.'],
+    ['A Grignard reagent with an α,β-unsaturated ketone mainly gives… whereas a Gilman reagent gives…', ['1,2-addition (direct); 1,4-addition (conjugate)', '1,4; 1,2', '1,2; 1,2', '1,4; 1,4'], 0, 'Strongly basic, "hard" nucleophiles add directly to C=O; cuprates add to the β-carbon.'],
+    ['Baeyer–Villiger oxidation (peroxyacid) converts a ketone into…', ['an ester (O inserted next to the group with greater migratory aptitude)', 'a carboxylic acid', 'an epoxide', 'an alcohol'], 0, 'Migratory aptitude: H > 3° alkyl > 2° alkyl ≈ phenyl > 1° alkyl > methyl.'],
+    ['NaBH_4 reduces…', ['aldehydes and ketones, but not esters or acids (under normal conditions)', 'everything, including amides', 'only esters', 'alkenes'], 0, 'LiAlH_4 is stronger: it reduces esters, acids and amides too.'],
+  ],
+  cards: [
+    ['Two classes of carbonyl compounds', 'Class I: groups that can be replaced (acid derivatives) -> substitution. Class II: H/R cannot leave (aldehydes, ketones) -> addition.'],
+    ['Cyanohydrins', 'HCN (or NaCN + HCl) adds to C=O: R_2C(OH)CN. Hydrolysis gives an α-hydroxy acid; reduction gives an amino alcohol.'],
+    ['Wolff–Kishner reduction', 'H_2NNH_2, HO^−, heat: C=O -> CH_2 (basic conditions). Clemmensen (Zn(Hg), HCl) does the same in acid.'],
+    ['Hydrate stability', 'Electron-withdrawing groups and small size favor the hydrate (formaldehyde, chloral). Most ketones lie mostly as the ketone.'],
+  ],
+  rx: [
+    ['CH_3CHO', '1. CH_3MgBr  2. H_3O^+', 'CH_3CH(OH)CH_3', 'Aldehyde -> 2° alcohol.', 'Grignard addition'],
+    ['(CH_3)_2C=O', '1. CH_3CH_2MgBr  2. H_3O^+', '(CH_3)_2C(OH)CH_2CH_3', 'Ketone -> 3° alcohol.', 'Grignard addition'],
+    ['CH_3COOCH_3', '1. 2 C_6H_5MgBr  2. H_3O^+', 'CH_3C(OH)(C_6H_5)_2', 'Substitution, then addition.', 'Ester + excess Grignard'],
+    ['CH_3CH_2COOCH_3', '1. DIBALH, −78 °C  2. H_2O', 'CH_3CH_2CHO', 'Stops at the aldehyde.', 'Partial reduction of an ester'],
+    ['RCONH_2', '1. LiAlH_4  2. H_2O', 'RCH_2NH_2', 'C=O -> CH_2.', 'Amide reduction'],
+    ['cyclohexanone', 'NaBH_4, then H_2O (or CH_3OH)', 'cyclohexanol', 'Hydride addition.', 'Carbonyl reduction'],
+    ['cyclohexanone', 'Ph_3P=CH_2', 'methylenecyclohexane', 'C=O becomes C=C.', 'Wittig reaction'],
+    ['cyclohexanone', 'CH_3NH_2, H^+ (cat.)', 'N-methylcyclohexanimine', '1° amine -> imine (Schiff base).', 'Imine formation'],
+    ['cyclohexanone', 'pyrrolidine, H^+ (cat.)', 'enamine', '2° amine -> enamine.', 'Enamine formation'],
+    ['RCHO', 'HOCH_2CH_2OH, H^+ (cat.), −H_2O', 'cyclic acetal (1,3-dioxolane)', 'Protecting group.', 'Acetal formation'],
+    ['cyclohex-2-enone', '1. (CH_3)_2CuLi  2. H_3O^+', '3-methylcyclohexanone', 'Conjugate (1,4) addition.', 'Conjugate addition'],
+    ['cyclohexanone', 'RCO_3H', 'caprolactone (7-membered lactone)', 'O inserted next to the carbonyl.', 'Baeyer–Villiger oxidation'],
+  ],
+});
+
+OC_ADD(17, {
+  mcq: [
+    ['Why is an α-hydrogen of a ketone (pK_a ≈ 19–20) unusually acidic for a C–H?', ['the enolate conjugate base is stabilized by delocalization onto oxygen', 'the α-carbon is sp', 'ketones are aromatic', 'the C–H bond is extra long'], 0, 'Compare ethane C–H, pK_a ≈ 50. A hydrogen between two carbonyls (β-dicarbonyl) has pK_a ≈ 9–13.'],
+    ['LDA at −78 °C deprotonates 2-methylcyclohexanone mainly at…', ['the less substituted α-carbon (kinetic enolate)', 'the more substituted α-carbon (thermodynamic enolate)', 'the carbonyl oxygen', 'the methyl group'], 0, 'Bulky, strong base removes the more accessible hydrogen fastest, irreversibly.'],
+    ['α-Halogenation of a methyl ketone in excess base (and halogen) gives…', ['a carboxylate + haloform (CHX_3)', 'a monohalogenated ketone', 'an alkene', 'an α,β-unsaturated ketone'], 0, 'Each halogen makes the remaining α-H more acidic -> trihalomethyl ketone -> cleavage (haloform reaction). Acid-catalysed halogenation stops at one.'],
+    ['The aldol addition forms…', ['a β-hydroxy aldehyde or ketone', 'an α-hydroxy acid', 'a 1,5-dicarbonyl', 'an ester'], 0, 'The enolate of one carbonyl adds to the C=O of another. Heating dehydrates it to an α,β-unsaturated carbonyl (aldol condensation).'],
+    ['The Claisen condensation of two esters gives…', ['a β-keto ester', 'a β-hydroxy ester', 'an α,β-unsaturated ester', 'a 1,6-diester'], 0, 'Driven to completion by deprotonating the acidic β-keto ester product; needs an ester with two α-H.'],
+    ['An intramolecular Claisen condensation is called…', ['a Dieckmann condensation', 'a Michael reaction', 'a Robinson annulation', 'a Perkin reaction'], 0, '1,6-Diesters give five-membered rings; 1,7-diesters give six-membered rings.'],
+    ['A Michael reaction is…', ['conjugate addition of a stabilized enolate to an α,β-unsaturated carbonyl', 'aldol addition', 'decarboxylation', 'an α-halogenation'], 0, 'Product: a 1,5-dicarbonyl compound.'],
+    ['The Robinson annulation combines…', ['a Michael addition followed by an intramolecular aldol condensation', 'two Claisen condensations', 'a Wittig and an aldol', 'a Diels–Alder and an aldol'], 0, 'Forms a new cyclohexenone ring.'],
+    ['Malonic ester synthesis produces…', ['a carboxylic acid with two more carbons than the alkyl halide (RCH_2COOH)', 'a methyl ketone', 'an aldehyde', 'an amine'], 0, 'Alkylate diethyl malonate, hydrolyse, then heat: the 3-oxocarboxylic (malonic) acid decarboxylates.'],
+    ['Acetoacetic ester synthesis produces…', ['a methyl ketone (RCH_2COCH_3)', 'a carboxylic acid', 'an aldehyde', 'a diol'], 0, 'Same logic: alkylate, hydrolyse, decarboxylate.'],
+    ['Which carboxylic acids decarboxylate easily on heating?', ['β-keto acids (and malonic acids)', 'all carboxylic acids', 'α-hydroxy acids', 'benzoic acids'], 0, 'A cyclic six-membered transition state gives an enol and CO_2.'],
+    ['The Hell–Volhard–Zelinski reaction (Br_2, PBr_3) puts Br…', ['on the α-carbon of a carboxylic acid', 'on the carbonyl oxygen', 'on the aromatic ring', 'at the β-carbon'], 0, 'It goes through the acyl bromide, which enolizes readily.'],
+  ],
+  cards: [
+    ['pK_a values of α-hydrogens', 'aldehyde ~17 · ketone ~19–20 · ester ~25 · β-diketone ~9 · β-keto ester ~11 · malonic ester ~13'],
+    ['Kinetic vs thermodynamic enolate', 'LDA, −78 °C -> less substituted (kinetic). Weaker base, equilibrating conditions -> more substituted (thermodynamic).'],
+    ['Stork enamine reaction', 'Enamine (from a ketone + a 2° amine) is alkylated or acylated at the α-carbon, then hydrolysed: mono-alkylation without strong base.'],
+    ['Crossed aldol: making it work', 'Use one partner without α-H (e.g., benzaldehyde, formaldehyde), or preform the enolate with LDA.'],
+  ],
+  rx: [
+    ['2 CH_3CHO', 'NaOH, H_2O (cold)', 'CH_3CH(OH)CH_2CHO', 'Enolate adds to a second aldehyde.', 'Aldol addition'],
+    ['2 CH_3CHO', 'NaOH, heat', 'CH_3CH=CHCHO', 'Dehydration of the aldol: conjugated enal.', 'Aldol condensation'],
+    ['2 CH_3COOCH_2CH_3', '1. CH_3CH_2O^− Na^+  2. H_3O^+', 'CH_3COCH_2COOCH_2CH_3', 'Ethoxide is lost from the tetrahedral intermediate.', 'Claisen condensation'],
+    ['CH_2(COOEt)_2', '1. NaOEt  2. RBr  3. H_3O^+, heat', 'RCH_2COOH + CO_2', 'Alkylate, hydrolyse, decarboxylate.', 'Malonic ester synthesis'],
+    ['CH_3COCH_2COOEt', '1. NaOEt  2. RBr  3. H_3O^+, heat', 'CH_3COCH_2R + CO_2', 'Methyl ketone synthesis.', 'Acetoacetic ester synthesis'],
+    ['CH_3COCH_3', 'I_2 (excess), NaOH', 'CH_3COO^− + CHI_3', 'Haloform reaction: yellow iodoform precipitate.', 'Haloform reaction'],
+    ['cyclohexanone', 'Br_2, CH_3COOH (H^+)', '2-bromocyclohexanone', 'Acid-catalysed: mono-halogenation via the enol.', 'α-Halogenation'],
+    ['2-methylcyclohexanone', '1. LDA, THF, −78 °C  2. CH_3I', '2,6-dimethylcyclohexanone', 'Kinetic enolate alkylated at the less substituted α-carbon.', 'Enolate alkylation'],
+    ['CH_3CH_2COOH', '1. Br_2, PBr_3  2. H_2O', 'CH_3CHBrCOOH', 'α-Bromination of an acid.', 'Hell–Volhard–Zelinski'],
+    ['cyclohexanone enolate', 'CH_2=CHCOCH_3 (methyl vinyl ketone), then base/heat', 'bicyclic cyclohexenone (octalone)', 'Michael, then intramolecular aldol condensation.', 'Robinson annulation'],
+  ],
+});
+
+OC_ADD(18, {
+  mcq: [
+    ['Which substituent is a strongly activating ortho/para director?', ['–NH_2', '–NO_2', '–COCH_3', '–CF_3'], 0, 'Lone-pair donation by resonance stabilizes the arenium ions from ortho and para attack.'],
+    ['Halogens (–Cl, –Br) on a benzene ring are…', ['weakly deactivating but ortho/para directing', 'activating and meta directing', 'strongly activating', 'deactivating and meta directing'], 0, 'Inductive withdrawal outweighs resonance donation in rate, but resonance still controls orientation.'],
+    ['–NO_2, –CN, –SO_3H, –CHO, –COOR are all…', ['deactivating meta directors', 'activating ortho/para directors', 'weakly activating', 'deactivating ortho/para directors'], 0, 'They withdraw electrons by resonance; ortho/para attack puts positive charge next to the electron-poor group.'],
+    ['Friedel–Crafts reactions fail with…', ['strongly deactivated rings such as nitrobenzene (and with anilines)', 'toluene', 'anisole', 'benzene'], 0, 'A meta director (or –NH_2, which complexes AlCl_3) shuts down Friedel–Crafts reactions.'],
+    ['To make m-bromonitrobenzene from benzene, the order is…', ['nitrate first, then brominate', 'brominate first, then nitrate', 'the order does not matter', 'it cannot be made'], 0, 'Put the meta director on first. Brominating first gives ortho/para products.'],
+    ['KMnO_4 (hot) oxidizes toluene and ethylbenzene to…', ['benzoic acid', 'benzaldehyde', 'phenol', 'no reaction'], 0, 'Any alkyl side chain with a benzylic H is cut down to COOH. tert-Butylbenzene does not react.'],
+    ['The nitro group in nitrobenzene can be reduced to an amine with…', ['H_2/Pd (or Sn or Fe with HCl)', 'NaBH_4', 'KMnO_4', 'O_3'], 0, 'This turns a meta director into an ortho/para director: a key synthetic switch.'],
+    ['An arenediazonium salt (ArN_2^+) treated with CuBr gives…', ['ArBr (Sandmeyer reaction)', 'ArOH', 'ArH', 'ArN=NAr'], 0, 'CuCl -> ArCl, CuCN -> ArCN, KI -> ArI, HBF_4/heat -> ArF, H_2O/heat -> ArOH, H_3PO_2 -> ArH.'],
+    ['Nucleophilic aromatic substitution (S_{N}Ar) via addition–elimination requires…', ['strong electron-withdrawing groups ortho/para to the leaving group', 'electron-donating groups', 'a meta-nitro group only', 'no substituents at all'], 0, 'The EWG stabilizes the negatively charged Meisenheimer intermediate.'],
+    ['Chlorobenzene + NaNH_2/NH_3 gives aniline through…', ['a benzyne intermediate (elimination–addition)', 'S_{N}2', 'S_{N}1', 'a radical chain'], 0, 'Labeled carbon studies show the NH_2 ends up on the original carbon and the one next to it.'],
+    ['Which ring is most reactive toward electrophiles?', ['anisole (C_6H_5OCH_3)', 'benzene', 'chlorobenzene', 'benzonitrile'], 0, '–OCH_3 donates strongly by resonance.'],
+    ['Why does Friedel–Crafts acylation stop after one substitution?', ['the acyl group deactivates the ring', 'the acylium ion is used up', 'AlCl_3 is destroyed', 'it does not'], 0, 'Alkylation, by contrast, adds an activating group, so polyalkylation is a problem.'],
+  ],
+  cards: [
+    ['Ortho/para directors', 'All activators (–NH_2, –NHR, –OH, –OR, –NHCOR, alkyl, aryl) plus the halogens.'],
+    ['Meta directors', '–NO_2, –NR_3^+, –CN, –SO_3H, –CHO, –COR, –COOH, –COOR, –CF_3: all deactivating.'],
+    ['Making an alkylbenzene without rearrangement', 'Friedel–Crafts acylation, then Clemmensen (Zn(Hg)/HCl) or Wolff–Kishner (H_2NNH_2/HO^−) reduction, or H_2/Pd for aryl ketones.'],
+    ['Taming aniline', 'Acetylate –NH_2 to an amide (still o/p, less activating, does not complex AlCl_3); remove later by hydrolysis.'],
+  ],
+  rx: [
+    ['toluene', 'HNO_3, H_2SO_4', 'o- + p-nitrotoluene', 'Methyl: activating o/p director.', 'Nitration of an activated ring'],
+    ['nitrobenzene', 'Br_2, FeBr_3', 'm-bromonitrobenzene', 'Nitro: deactivating meta director.', 'Halogenation of a deactivated ring'],
+    ['ethylbenzene', 'KMnO_4, HO^−, heat; then H_3O^+', 'benzoic acid', 'Side-chain oxidation (needs a benzylic H).', 'Side-chain oxidation'],
+    ['nitrobenzene', 'H_2, Pd/C (or Sn, HCl; then HO^−)', 'aniline', 'Reduction of NO_2 to NH_2.', 'Nitro reduction'],
+    ['aniline', 'NaNO_2, HCl, 0 °C', 'benzenediazonium chloride', 'Diazotization: a versatile intermediate.', 'Diazonium formation'],
+    ['ArN_2^+', 'CuCN', 'ArCN', 'Sandmeyer reaction (also CuCl, CuBr).', 'Sandmeyer reaction'],
+    ['ArN_2^+', 'H_3PO_2', 'ArH', 'Removes the amino group after it has done its directing job.', 'Reductive deamination'],
+    ['ArN_2^+', 'H_2O, heat (Cu_2O, Cu^{2+})', 'ArOH (phenol)', 'Replaces N_2 with OH.', 'Phenol from a diazonium salt'],
+    ['1-chloro-2,4-dinitrobenzene', 'CH_3O^−', '2,4-dinitroanisole', 'Meisenheimer complex stabilized by the o/p nitro groups.', 'S_{N}Ar'],
+    ['acetophenone', 'Zn(Hg), HCl, heat', 'ethylbenzene', 'C=O -> CH_2 under acidic conditions.', 'Clemmensen reduction'],
+    ['ArN_2^+ + phenol', 'mild base', 'azo dye (Ar–N=N–Ar′, para)', 'The diazonium ion is a weak electrophile; needs an activated ring.', 'Azo coupling'],
+  ],
+});
+
+OC_ADD(19, {
+  mcq: [
+    ['Which is the strongest base?', ['ethylamine', 'aniline', 'pyrrole', 'acetamide'], 0, 'Aniline’s lone pair is delocalized into the ring (pK_a of anilinium ≈ 4.6 vs ~10.7 for ethylammonium). In pyrrole and amides the lone pair is tied up even more.'],
+    ['Pyridine undergoes electrophilic aromatic substitution…', ['slowly, at C-3, under harsh conditions', 'rapidly at C-2', 'faster than benzene', 'at nitrogen only, never at carbon'], 0, 'The electronegative N deactivates the ring (like nitrobenzene), and attack at C-2/C-4 would put + on nitrogen in an electron-deficient cation.'],
+    ['Pyridine undergoes nucleophilic aromatic substitution at…', ['C-2 and C-4', 'C-3', 'nitrogen', 'it never does'], 0, 'The negative charge of the intermediate can rest on the electronegative nitrogen.'],
+    ['Pyrrole undergoes EAS preferentially at…', ['C-2', 'C-3', 'nitrogen', 'it is unreactive'], 0, 'The C-2 intermediate is stabilized by more resonance contributors. Pyrrole is more reactive than benzene.'],
+    ['Which heterocycle is not aromatic?', ['pyrrolidine', 'pyrrole', 'furan', 'thiophene'], 0, 'Pyrrolidine is fully saturated: a typical secondary amine (pK_a of conjugate acid ≈ 11.3).'],
+    ['In imidazole, which nitrogen is basic?', ['the one whose lone pair is in an sp^2 orbital in the ring plane (not part of the π sextet)', 'the N–H nitrogen', 'both equally', 'neither'], 0, 'This is why histidine’s side chain can be a general acid and base catalyst near physiological pH.'],
+    ['Quaternary ammonium hydroxides heated undergo…', ['Hofmann elimination, giving the less substituted alkene', 'S_{N}1', 'Zaitsev elimination', 'oxidation'], 0, 'Exhaustive methylation (excess CH_3I), then Ag_2O/H_2O and heat.'],
+    ['Why are amines rarely made by direct alkylation of NH_3 with RX?', ['over-alkylation: the product amines are also nucleophiles', 'NH_3 is not a nucleophile', 'alkyl halides are unreactive', 'the reaction is too slow'], 0, 'Better routes: reductive amination, the Gabriel synthesis, reduction of amides, nitriles, azides or nitro compounds.'],
+  ],
+  cards: [
+    ['pK_a of conjugate acids: pyridinium, anilinium, protonated pyrrole, alkylammonium', '≈ 5.2 · ≈ 4.6 · ≈ −3.8 · ≈ 10–11'],
+    ['Furan, thiophene, pyrrole reactivity toward EAS', 'pyrrole > furan > thiophene > benzene.'],
+    ['Porphyrins', 'Large aromatic rings of four pyrroles, found in heme and chlorophyll.'],
+  ],
+  rx: [
+    ['pyridine', 'NaNH_2, heat; then H_2O', '2-aminopyridine', 'Hydride is the leaving group.', 'Chichibabin reaction'],
+    ['pyrrole', 'Br_2 (or electrophile E^+)', '2-substituted pyrrole', 'Attack at C-2.', 'EAS of pyrrole'],
+    ['RCH_2CH_2N(CH_3)_3^+ HO^−', 'heat', 'RCH=CH_2 + N(CH_3)_3', 'Less substituted alkene.', 'Hofmann elimination'],
+    ['RCHO', 'NH_3 (or R′NH_2), H_2/Raney Ni or NaBH_3CN', 'RCH_2NH_2 (or RCH_2NHR′)', 'Imine is formed, then reduced.', 'Reductive amination'],
+  ],
+});
+
+OC_ADD(20, {
+  mcq: [
+    ['A D-sugar is one in which…', ['the OH on the asymmetric carbon farthest from C=O points right in the Fischer projection', 'the sugar rotates light to the right', 'the C-1 OH points right', 'all OHs point right'], 0, 'D/L is a configuration label unrelated to (+)/(−). Most natural sugars are D.'],
+    ['Epimers are diastereomers that differ in configuration at…', ['only one asymmetric center', 'all asymmetric centers', 'the anomeric carbon only, by definition', 'two centers'], 0, 'D-Mannose is the C-2 epimer of D-glucose; D-galactose is the C-4 epimer.'],
+    ['Anomers differ in configuration at…', ['the anomeric carbon (C-1 of aldoses), formed on cyclization', 'C-5', 'C-2', 'every carbon'], 0, 'α: anomeric OH trans to the CH_2OH (axial in D-glucose); β: cis (equatorial).'],
+    ['Why is β-D-glucopyranose the more stable anomer?', ['all its large substituents are equatorial in the chair', 'it has an axial OH at C-1', 'it is an open chain', 'the anomeric effect favors β'], 0, 'At equilibrium ~64% β : 36% α (mutarotation).'],
+    ['Mutarotation is…', ['the change in specific rotation as α and β anomers interconvert via the open-chain form', 'rotation of a Fischer projection', 'conversion of D to L', 'cleavage of a glycoside'], 0, 'It requires a free anomeric OH (hemiacetal).'],
+    ['Reducing sugars are those that…', ['have a hemiacetal (free anomeric carbon) and react with Tollens’ or Benedict’s reagent', 'are reduced by NaBH_4', 'have no aldehyde group', 'are glycosides'], 0, 'Sucrose is non-reducing: both anomeric carbons are tied up in the glycosidic bond.'],
+    ['NaBH_4 reduction of D-glucose gives…', ['D-glucitol (sorbitol), an alditol', 'gluconic acid', 'glucaric acid', 'fructose'], 0, 'C=O -> CH_2OH.'],
+    ['Br_2 in water oxidizes an aldose to…', ['an aldonic acid (only the aldehyde is oxidized)', 'an aldaric acid', 'an alditol', 'a ketose'], 0, 'HNO_3 oxidizes both ends to give an aldaric acid.'],
+    ['Cellulose differs from amylose in having…', ['β-1,4′-glycosidic linkages (vs α-1,4′)', 'α-1,6′ branches', 'fructose units', 'no glycosidic bonds'], 0, 'Humans have α-glucosidases but no β-glucosidases, so we cannot digest cellulose. Amylopectin and glycogen also have α-1,6′ branches.'],
+    ['The Kiliani–Fischer synthesis…', ['lengthens an aldose chain by one carbon, giving a pair of C-2 epimers', 'shortens the chain by one carbon', 'converts an aldose into a ketose', 'forms glycosides'], 0, 'HCN adds to the aldehyde, then the nitrile is reduced/hydrolysed. The Wohl or Ruff degradation shortens the chain.'],
+  ],
+  cards: [
+    ['Glycoside', 'An acetal formed when the anomeric OH reacts with an alcohol. Glycosides do not mutarotate and are non-reducing.'],
+    ['Lactose and maltose', 'Lactose: galactose β-1,4′ glucose. Maltose: glucose α-1,4′ glucose. Both reducing.'],
+    ['Sucrose', 'Glucose (α) + fructose (β) joined at both anomeric carbons: non-reducing.'],
+    ['Aldohexose stereoisomers', '4 asymmetric centers -> 16 stereoisomers (8 D, 8 L).'],
+  ],
+  rx: [
+    ['D-glucose', 'NaBH_4, then H_2O', 'D-glucitol (sorbitol)', 'Aldehyde reduced to a primary alcohol.', 'Reduction to an alditol'],
+    ['D-glucose', 'Br_2, H_2O', 'D-gluconic acid', 'Only the aldehyde is oxidized.', 'Oxidation to an aldonic acid'],
+    ['D-glucose', 'HNO_3, heat', 'D-glucaric acid', 'Both ends oxidized.', 'Oxidation to an aldaric acid'],
+    ['D-glucose', 'CH_3OH, HCl', 'methyl D-glucosides (α + β)', 'Acetal at the anomeric carbon.', 'Glycoside formation'],
+    ['an aldose', '1. HCN  2. H_2, Pd/BaSO_4  3. H_3O^+', 'two C-2 epimeric aldoses, one carbon longer', 'Chain lengthening.', 'Kiliani–Fischer synthesis'],
+  ],
+});
+
+OC_ADD(21, {
+  mcq: [
+    ['Naturally occurring amino acids in proteins are…', ['L-amino acids (S configuration, except cysteine, which is R)', 'D-amino acids', 'racemic', 'achiral except glycine'], 0, 'Glycine is achiral. Cysteine is R because sulfur changes the CIP priorities.'],
+    ['At physiological pH (7.4), an amino acid such as alanine exists mainly as…', ['a zwitterion (–NH_3^+ and –COO^−)', 'the neutral form H_2NCHRCOOH', 'the fully protonated cation', 'the fully deprotonated anion'], 0, 'pK_a of COOH ≈ 2.3; pK_a of NH_3^+ ≈ 9.7.'],
+    ['The isoelectric point (pI) of an amino acid without an ionizable side chain is…', ['the average of the pK_a values of the carboxyl and ammonium groups', 'always 7', 'the pK_a of the carboxyl group', 'the pK_a of the side chain'], 0, 'For alanine: (2.34 + 9.69)/2 ≈ 6.0. For acidic or basic side chains, average the two pK_a values on either side of the neutral form.'],
+    ['Trypsin cleaves a peptide on the C-side of…', ['Lys and Arg', 'Phe, Tyr, Trp', 'Met', 'any residue'], 0, 'Chymotrypsin: aromatic residues (Phe, Tyr, Trp). Cyanogen bromide: Met.'],
+    ['The Edman degradation…', ['removes and identifies the N-terminal amino acid one at a time (as a PTH derivative)', 'cleaves at Met', 'identifies the C-terminal residue', 'breaks disulfide bonds'], 0, 'Uses phenyl isothiocyanate.'],
+    ['In solid-phase (Merrifield) peptide synthesis, the peptide is built…', ['from the C-terminus to the N-terminus, attached to a resin', 'from N to C in solution', 'by ribosomes', 'randomly'], 0, 'Protect the N-terminus (Boc or Fmoc), activate the carboxyl (DCC), couple, deprotect, repeat.'],
+    ['The peptide bond is planar because…', ['of delocalization of the nitrogen lone pair into C=O (partial double bond)', 'nitrogen is sp^3', 'of hydrogen bonding', 'of disulfide bridges'], 0, 'Rotation is restricted; the trans arrangement is usually favored.'],
+    ['An α-helix is stabilized by…', ['hydrogen bonds between an N–H and the C=O four residues away', 'disulfide bonds', 'ionic bonds only', 'hydrophobic collapse only'], 0, 'Secondary structure: α-helix and β-pleated sheet. Tertiary: 3D folding. Quaternary: subunits.'],
+    ['Disulfide bonds form by…', ['oxidation of two cysteine thiols', 'reduction of methionine', 'condensation of serines', 'hydrolysis'], 0, 'They are cut by reducing agents (e.g., 2-mercaptoethanol).'],
+  ],
+  cards: [
+    ['Strecker synthesis', 'Aldehyde + NH_3 + HCN -> α-aminonitrile -> hydrolysis -> racemic α-amino acid.'],
+    ['Amino acids with acidic and basic side chains', 'Acidic: Asp, Glu. Basic: Lys, Arg, His.'],
+    ['Primary structure', 'The sequence of amino acids, written from N-terminus to C-terminus.'],
+    ['Ninhydrin', 'Reacts with α-amino acids to give a purple color (detection).'],
+  ],
+  rx: [
+    ['RCHO', '1. NH_3, HCN  2. H_3O^+, heat', 'RCH(NH_3^+)COO^− (racemic)', 'α-Aminonitrile intermediate.', 'Strecker synthesis'],
+    ['RCH_2COOH', '1. Br_2, PBr_3  2. excess NH_3', 'RCH(NH_2)COOH', 'HVZ, then S_{N}2 with ammonia.', 'Amino acid from a carboxylic acid'],
+    ['peptide N-terminus', 'PhN=C=S, then mild acid', 'PTH-amino acid + shortened peptide', 'One residue at a time.', 'Edman degradation'],
+    ['Boc-AA-COOH + H_2N-AA′-resin', 'DCC', 'Boc-AA-AA′-resin', 'DCC activates the carboxyl group.', 'Peptide coupling'],
+  ],
+});

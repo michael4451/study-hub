@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OChem Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 4l13.9 8v16L20 36 6.1 28V12z' fill='none' stroke='%230f7a6c' stroke-width='3'/%3E%3Ccircle cx='20' cy='4' r='3.5' fill='%23b86e00'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app/css/app.css">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+</head>
+<body>
+<div id="app"><div style="padding:40px;font-family:system-ui;color:#888">Loading OChem Studio…</div></div>
+
+<!-- pdf.js (Mozilla, Apache-2.0) – runs on the main thread so it works from file:// -->
+<script src="app/vendor/pdf.min.js"></script>
+<script src="app/vendor/pdf.worker.min.js"></script>
+
+<script>window.OC_CONTENT = {}; window.OC_ADD = function (ch, o) { window.OC_CONTENT[ch] = o; };</script>
+<script src="app/data/chapters.js"></script>
+<script src="app/data/index.js"></script>
+<script src="app/data/content/part1.js"></script>
+<script src="app/data/content/part2.js"></script>
+<script src="app/data/content/part3.js"></script>
+<script src="app/data/content/part4.js"></script>
+
+<script src="app/js/pdf.js"></script>
+<script src="app/js/store.js"></script>
+<script src="app/js/app.js"></script>
+<script src="../shared/hub.js"></script>
+</body>
+</html>

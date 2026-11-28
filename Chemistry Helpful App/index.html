@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbital Lab</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">⚛</span> Orbital Lab <small>orbitals · hybridization · σ &amp; π bonds</small></div>
+  <nav id="nav">
+    <button data-tab="table" class="active">Periodic Table</button>
+    <button data-tab="orbitals">Orbital Shapes</button>
+    <button data-tab="hybrid">Hybridization</button>
+    <button data-tab="molecules">Molecules &amp; Bonds</button>
+    <button data-tab="learn">Learn (step by step)</button>
+  </nav>
+</header>
+
+<main>
+<!-- ================= PERIODIC TABLE ================= -->
+<section class="tab active" id="tab-table">
+  <div class="toolbar">
+    <span class="muted">Organic essentials:</span>
+    <span id="orgChips" class="chips"></span>
+    <span class="spacer"></span>
+    <span class="muted">Colour by:</span>
+    <div class="seg" id="colorMode"><button data-m="block" class="on">Block (s p d f)</button><button data-m="cat">Category</button></div>
+  </div>
+  <div id="legend" class="legend"></div>
+  <div id="ptable" class="ptable"></div>
+  <div id="elDetail" class="el-detail"></div>
+</section>
+
+<!-- ================= ORBITAL EXPLORER ================= -->
+<section class="tab" id="tab-orbitals">
+  <div class="layout3">
+    <aside class="panel side">
+      <h3>Choose an orbital</h3>
+      <label class="lbl">Shell <b>n</b> (energy level / size)</label>
+      <div class="seg wrap" id="oN"></div>
+      <label class="lbl">Subshell <b>l</b> (shape)</label>
+      <div class="seg wrap" id="oL"></div>
+      <label class="lbl">Orbital (orientation, m<sub>l</sub>)</label>
+      <div class="seg wrap" id="oM"></div>
+      <label class="lbl">View as</label>
+      <div class="seg" id="oMode"><button data-m="shape" class="on">Shape (boundary)</button><button data-m="cloud">Electron cloud</button></div>
+      <div class="checks">
+        <label><input type="checkbox" id="oAll"> Show the whole subshell</label>
+        <label><input type="checkbox" id="oSlice"> Cut-away slice (cloud view)</label>
+        <label><input type="checkbox" id="oAxes" checked> Show x, y, z axes</label>
+        <label><input type="checkbox" id="oAuto" checked> Auto-rotate</label>
+      </div>
+      <p class="hint">Drag to rotate · scroll to zoom · double-click to reset.</p>
+    </aside>
+    <div class="stage">
+      <canvas id="oCanvas" class="c3d"></canvas>
+      <div id="oGrid" class="ogrid hidden"></div>
+      <div class="phase-key"><span class="dot pos"></span> + phase <span class="dot neg"></span> − phase</div>
+    </div>
+    <aside class="panel side info" id="oInfo"></aside>
+  </div>
+</section>
+
+<!-- ================= HYBRIDIZATION ================= -->
+<section class="tab" id="tab-hybrid">
+  <div class="layout3">
+    <aside class="panel side">
+      <h3>Hybridization lab</h3>
+      <label class="lbl">Hybrid type</label>
+      <div class="seg wrap" id="hType"></div>
+      <label class="lbl">Central atom (sets the electrons)</label>
+      <div class="seg wrap" id="hAtom"></div>
+      <label class="lbl">Mixing: <span id="hMixLbl">hybrid orbitals</span></label>
+      <input type="range" id="hMix" min="0" max="100" value="100">
+      <div class="mixends"><span>pure s + p</span><span>hybrids</span></div>
+      <button class="btn" id="hPlay">▶ Animate the mixing</button>
+      <div class="checks">
+        <label><input type="checkbox" id="hLeft" checked> Show leftover (unhybridized) p</label>
+        <label><input type="checkbox" id="hAng" checked> Show bond angles</label>
+        <label><input type="checkbox" id="hEl" checked> Show electrons</label>
+        <label><input type="checkbox" id="hAxes"> Show axes</label>
+        <label><input type="checkbox" id="hAuto" checked> Auto-rotate</label>
+      </div>
+    </aside>
+    <div class="stage">
+      <canvas id="hCanvas" class="c3d"></canvas>
+      <div class="phase-key" id="hKey"></div>
+    </div>
+    <aside class="panel side info" id="hInfo"></aside>
+  </div>
+  <div class="panel wide">
+    <h3>Energy diagram — where do the electrons go?</h3>
+    <div id="hEnergy" class="energy"></div>
+    <div id="hSteps" class="steps"></div>
+  </div>
+</section>
+
+<!-- ================= MOLECULES ================= -->
+<section class="tab" id="tab-molecules">
+  <div class="layout3">
+    <aside class="panel side">
+      <h3>Molecules</h3>
+      <div id="molList" class="mollist"></div>
+      <button class="btn quiz" id="quizBtn">🎯 Quiz me</button>
+    </aside>
+    <div class="stage">
+      <div class="stagebar">
+        <div class="seg" id="mMode"><button data-m="orb" class="on">Atomic / hybrid orbitals</button><button data-m="bond">Bonds formed (σ / π)</button><button data-m="stick">Ball &amp; stick</button></div>
+      </div>
+      <canvas id="mCanvas" class="c3d"></canvas>
+      <div class="stagebar bottom checks row">
+        <label><input type="checkbox" id="mHyb" checked> σ hybrids</label>
+        <label><input type="checkbox" id="mP" checked> p orbitals (π)</label>
+        <label><input type="checkbox" id="mLP" checked> Lone pairs</label>
+        <label><input type="checkbox" id="mH" checked> H 1s</label>
+        <label><input type="checkbox" id="mLab" checked> Labels</label>
+        <label><input type="checkbox" id="mAuto"> Auto-rotate</label>
+        <label>Opacity <input type="range" id="mAlpha" min="25" max="100" value="85"></label>
+      </div>
+      <div id="mKey" class="mkey"></div>
+      <div id="quizBox" class="quizbox hidden"></div>
+    </div>
+    <aside class="panel side info" id="mInfo"></aside>
+  </div>
+</section>
+
+<!-- ================= LEARN ================= -->
+<section class="tab" id="tab-learn">
+  <div class="learn">
+    <nav class="toc" id="toc"></nav>
+    <article id="article">
+
+<section class="lesson" id="l1">
+  <h2>1 · The "address" of an electron</h2>
+  <p>Electrons in an atom don't orbit like planets. Each electron lives in an <b>orbital</b>: a 3D region where it is likely to be found. Every orbital has an address made of <b>quantum numbers</b>:</p>
+  <div class="addr">
+    <div class="addr-box"><b>Shell — n = 1, 2, 3 …</b><span>Energy level and size. Bigger n = larger, higher energy. Same as the period (row) of the table.</span></div>
+    <div class="addr-arrow">→</div>
+    <div class="addr-box"><b>Subshell — s, p, d, f</b><span>Shape. Shell n has n subshells: n=1 → s; n=2 → s,p; n=3 → s,p,d; n=4 → s,p,d,f.</span></div>
+    <div class="addr-arrow">→</div>
+    <div class="addr-box"><b>Orbital — m<sub>l</sub></b><span>Orientation in space (e.g. p<sub>x</sub>, p<sub>y</sub>, p<sub>z</sub>).</span></div>
+    <div class="addr-arrow">→</div>
+    <div class="addr-box"><b>Spin — ↑ or ↓</b><span>Each orbital holds at most 2 electrons, with opposite spins.</span></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Subshell</th><th>l</th><th>Orbitals in it</th><th>Max electrons</th><th>Shape</th><th></th></tr>
+    <tr><td><span class="blk s">s</span></td><td>0</td><td>1</td><td>2</td><td>sphere</td><td><button class="link" data-goto="orb:2:s:s">see 3D →</button></td></tr>
+    <tr><td><span class="blk p">p</span></td><td>1</td><td>3 (p<sub>x</sub>, p<sub>y</sub>, p<sub>z</sub>)</td><td>6</td><td>dumbbell (2 lobes)</td><td><button class="link" data-goto="orb:2:p:pz">see 3D →</button></td></tr>
+    <tr><td><span class="blk d">d</span></td><td>2</td><td>5</td><td>10</td><td>clover (4 lobes) / d<sub>z²</sub></td><td><button class="link" data-goto="orb:3:d:dxy">see 3D →</button></td></tr>
+    <tr><td><span class="blk f">f</span></td><td>3</td><td>7</td><td>14</td><td>complex (6–8 lobes)</td><td><button class="link" data-goto="orb:4:f:fxyz">see 3D →</button></td></tr>
+  </table>
+  <p class="tip">💡 <b>Memory trick:</b> orbitals per subshell go 1, 3, 5, 7 → electrons go 2, 6, 10, 14. That is exactly the width of the s-block (2 columns), p-block (6), d-block (10) and f-block (14) of the periodic table!</p>
+</section>
+
+<section class="lesson" id="l2">
+  <h2>2 · Filling order: Aufbau, Pauli and Hund</h2>
+  <div class="two">
+    <div>
+      <p><b>Aufbau ("building up")</b>: electrons fill the lowest-energy orbitals first. Follow the diagonal arrows:</p>
+      <div id="aufbauSvg"></div>
+    </div>
+    <div>
+      <p><b>Pauli principle</b>: an orbital (a box) holds max 2 electrons, spins opposite ↑↓.</p>
+      <p><b>Hund's rule</b>: in a subshell with several boxes (like 2p), electrons go one per box first (all ↑), and only then pair up. Like people on a bus taking empty seats before sitting next to someone.</p>
+      <div class="build">
+        <label class="lbl">Build an atom — drag the slider: <b id="buildName"></b></label>
+        <input type="range" id="buildZ" min="1" max="36" value="6">
+        <div id="buildCfg" class="cfgline"></div>
+        <div id="buildBoxes"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="lesson" id="l3">
+  <h2>3 · Orbital shapes and phases (+ / −)</h2>
+  <p>Orbitals come from the electron's wave nature. A wave has <b>phases</b> — regions where the wavefunction is positive or negative. In this app <span class="dot pos"></span> blue = + phase and <span class="dot neg"></span> red = − phase. <b>Phase is not charge!</b> It matters for bonding: lobes of the <b>same</b> phase overlap to make a bond; opposite phases cancel.</p>
+  <ul>
+    <li><b>s</b>: a sphere, one phase. No direction → it can overlap equally well in any direction.</li>
+    <li><b>p</b>: two lobes with opposite phase and a flat <b>nodal plane</b> through the nucleus (zero chance of finding the electron there). Three p orbitals point along x, y and z, at 90° to each other.</li>
+    <li><b>d</b>, <b>f</b>: more lobes, more nodes. Important for transition metals, rarely for organic chemistry.</li>
+  </ul>
+  <p>Bigger n means a bigger orbital (and extra "radial" nodes — shells inside shells). Try the <button class="link" data-goto="orb:3:p:pz:cloud">3p electron cloud with a cut-away →</button></p>
+</section>
+
+<section class="lesson" id="l4">
+  <h2>4 · Why carbon needs hybridization</h2>
+  <p>Carbon: 1s² 2s² 2p². In the ground state only <b>2</b> electrons are unpaired (in two 2p boxes) — that predicts carbon makes 2 bonds at 90°. But methane CH₄ has <b>4 identical bonds at 109.5°</b>. Two ideas fix this:</p>
+  <ol>
+    <li><b>Promotion</b>: one 2s electron jumps into the empty 2p box → 4 unpaired electrons (2s¹ 2p³). Making 2 extra bonds releases far more energy than this costs.</li>
+    <li><b>Hybridization</b>: the 2s orbital and the 2p orbitals <b>mix</b> into new, equivalent <b>hybrid orbitals</b>. Mixing 1 s + 3 p → 4 sp³ hybrids, each with one big lobe pointing to a corner of a tetrahedron.</li>
+  </ol>
+  <p><b>Rule:</b> number of orbitals mixed in = number of hybrids out. The p orbitals that are <i>not</i> mixed stay as pure p orbitals — and those are the ones that make π bonds.</p>
+  <table class="tbl">
+    <tr><th>Hybrid</th><th>Mix</th><th>Hybrids</th><th>Left-over p</th><th>Geometry</th><th>Angle</th><th>s-character</th><th></th></tr>
+    <tr><td><b>sp³</b></td><td>s + p + p + p</td><td>4</td><td>0</td><td>tetrahedral</td><td>109.5°</td><td>25%</td><td><button class="link" data-goto="hyb:sp3:C">3D →</button></td></tr>
+    <tr><td><b>sp²</b></td><td>s + p + p</td><td>3</td><td>1</td><td>trigonal planar</td><td>120°</td><td>33%</td><td><button class="link" data-goto="hyb:sp2:C">3D →</button></td></tr>
+    <tr><td><b>sp</b></td><td>s + p</td><td>2</td><td>2</td><td>linear</td><td>180°</td><td>50%</td><td><button class="link" data-goto="hyb:sp:C">3D →</button></td></tr>
+  </table>
+  <p class="tip">💡 More s-character → the hybrid is shorter, held closer to the nucleus, and more electronegative. That's why sp C–H (alkynes, pKa ≈ 25) is far more acidic than sp³ C–H (alkanes, pKa ≈ 50).</p>
+</section>
+
+<section class="lesson" id="l5">
+  <h2>5 · The 10-second shortcut: count electron domains</h2>
+  <p>To find any atom's hybridization in a molecule, count <b>steric number = (atoms bonded to it) + (lone pairs on it)</b>. A double or triple bond counts as <b>one</b> — only its σ part uses a hybrid.</p>
+  <table class="tbl">
+    <tr><th>Steric number</th><th>Hybridization</th><th>Example atoms</th></tr>
+    <tr><td>2</td><td><b>sp</b></td><td>C in H–C≡C–H, C and N in H–C≡N, C in O=C=O</td></tr>
+    <tr><td>3</td><td><b>sp²</b></td><td>C in H₂C=CH₂, C and O in H₂C=O, C in benzene, B in BF₃, C⁺</td></tr>
+    <tr><td>4</td><td><b>sp³</b></td><td>C in CH₄, N in NH₃ (3 + 1 LP), O in H₂O (2 + 2 LP)</td></tr>
+  </table>
+  <div class="practice" id="practice"></div>
+</section>
+
+<section class="lesson" id="l6">
+  <h2>6 · σ bonds vs π bonds</h2>
+  <div class="two">
+    <div>
+      <p><b>σ (sigma) bond</b> — orbitals overlap <b>head-on</b>, along the line between the two nuclei. Electron density sits <i>on</i> the bond axis. Can be made from s, p or hybrid orbitals. Strong, and allows free rotation.</p>
+      <p><b>π (pi) bond</b> — two parallel <b>p</b> orbitals overlap <b>side-by-side</b>. Electron density sits <i>above and below</i> the bond axis, with a node on the axis. Weaker than σ, prevents rotation (that's why cis/trans isomers exist), and its exposed electrons are what reacts in alkenes.</p>
+      <table class="tbl">
+        <tr><th>Bond</th><th>Made of</th></tr>
+        <tr><td>single  C–C</td><td>1 σ</td></tr>
+        <tr><td>double  C=C</td><td>1 σ + 1 π</td></tr>
+        <tr><td>triple  C≡C</td><td>1 σ + 2 π (at 90° to each other)</td></tr>
+      </table>
+      <p class="tip">💡 A π bond needs an <b>unhybridized p orbital</b> on each atom. sp³ atoms have none → only single bonds. sp² has one → one π. sp has two → two π.</p>
+    </div>
+    <div>
+      <div class="overlap">
+        <label class="lbl">Overlap lab — choose two orbitals:</label>
+        <select id="ovType"></select>
+        <canvas id="ovCanvas" class="c3d small"></canvas>
+        <label class="lbl">Distance between nuclei <input type="range" id="ovDist" min="0" max="100" value="55"></label>
+        <label class="chk"><input type="checkbox" id="ovRes" checked> Show the resulting bond</label>
+        <div id="ovText" class="ovtext"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="lesson" id="l7">
+  <h2>7 · Organic chemistry cheat-sheet</h2>
+  <table class="tbl" id="cheat">
+    <tr><th>Atom</th><th>Valence e⁻</th><th>Usual bonds</th><th>Lone pairs</th><th>Hybridizations you'll meet</th></tr>
+    <tr><td><b>H</b></td><td>1</td><td>1</td><td>0</td><td>none (1s only)</td></tr>
+    <tr><td><b>C</b></td><td>4</td><td>4</td><td>0</td><td>sp³ (4 single) · sp² (one =) · sp (one ≡ or two =)</td></tr>
+    <tr><td><b>N</b></td><td>5</td><td>3</td><td>1</td><td>sp³ amines · sp² imines/pyridine/amides · sp nitriles</td></tr>
+    <tr><td><b>O</b></td><td>6</td><td>2</td><td>2</td><td>sp³ alcohols/ethers/water · sp² carbonyl O</td></tr>
+    <tr><td><b>F, Cl, Br, I</b></td><td>7</td><td>1</td><td>3</td><td>treated as sp³</td></tr>
+    <tr><td><b>B</b></td><td>3</td><td>3</td><td>0</td><td>sp² with an <b>empty p</b> (Lewis acid)</td></tr>
+    <tr><td><b>S, P</b></td><td>6, 5</td><td>2, 3 (or more)</td><td>2, 1</td><td>like O and N; can expand octet</td></tr>
+  </table>
+  <p><b>Formal-charge shortcut:</b> C with 3 bonds and no lone pair = carbocation (sp², empty p) · C with 3 bonds + 1 lone pair = carbanion (sp³) · N with 4 bonds = N⁺ · O with 3 bonds = O⁺ · O with 1 bond + 3 LP = O⁻.</p>
+  <p>Now go explore: <button class="link" data-goto="mol:c2h4">ethene (σ + π) →</button> <button class="link" data-goto="mol:c2h2">ethyne (σ + 2π) →</button> <button class="link" data-goto="mol:benzene">benzene (delocalized π) →</button></p>
+</section>
+
+    </article>
+  </div>
+</section>
+</main>
+
+<div id="tooltip" class="tooltip hidden"></div>
+
+<script src="js/data.js"></script>
+<script src="js/engine3d.js"></script>
+<script src="js/molecules.js"></script>
+<script src="js/app.js"></script>
+<script src="../shared/hub.js"></script>
+</body>
+</html>

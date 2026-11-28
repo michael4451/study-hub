@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14171f">
+<title>Book Reader</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<style>
+  :root { --bg:#e9ebef; --bar:#ffffff; --ink:#1a1d24; --mut:#666d7a; --line:#d8dbe2; --acc:#3b5bdb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1116; --bar:#181b22; --ink:#e7e9ee; --mut:#9aa1ad; --line:#2a2e38; --acc:#7c95ff; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  header { position: fixed; inset: 0 0 auto 0; z-index: 10; display: flex; align-items: center; gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
+    background: var(--bar); border-bottom: 1px solid var(--line); }
+  header .t { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button, .btn { appearance: none; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 9px; padding: 7px 11px; font: inherit; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  button:active { transform: scale(.96); }
+  .pg { display: flex; align-items: center; gap: 4px; color: var(--mut); white-space: nowrap; }
+  .pg input { width: 64px; text-align: center; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; }
+  #pages { padding: calc(64px + env(safe-area-inset-top)) 10px 80px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .page { background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); position: relative; max-width: 100%; }
+  .page canvas { display: block; width: 100%; height: 100%; }
+  .page .n { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--mut); }
+  body.invert .page canvas { filter: invert(1) hue-rotate(180deg); }
+  .msg { max-width: 520px; margin: calc(110px + env(safe-area-inset-top)) auto 0; padding: 22px; background: var(--bar); border: 1px solid var(--line); border-radius: 14px; }
+  .msg h2 { margin: 0 0 8px; font-size: 19px; }
+  .msg p { color: var(--mut); margin: 0 0 14px; }
+  .primary { background: var(--acc); color: #fff; border-color: var(--acc); font-weight: 600; }
+  @media (max-width: 560px) { .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <button id="back" title="Back">‹ Back</button>
+  <div class="t" id="title">Book</div>
+  <div class="pg"><button id="prev" title="Previous page">‹</button><input id="pnum" inputmode="numeric" value="1"><span id="ptot">/ –</span><button id="next" title="Next page">›</button></div>
+  <button id="zout" title="Smaller" class="hide-sm">−</button><button id="zin" title="Bigger" class="hide-sm">+</button>
+  <button id="inv" title="Dark pages">☾</button>
+</header>
+<main id="pages"></main>
+<input type="file" id="pick" accept="application/pdf,.pdf" hidden>
+
+<script src="../Organic Chemistry Learning App/app/vendor/pdf.min.js"></script>
+<script src="books.js"></script>
+<script src="hub.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const book = StudyBooks.byId(params.get('book'));
+  const POS = 'studyhub-viewer.' + (book ? book.id : 'x');
+  const main = $('pages');
+
+  $('back').onclick = () => {
+    if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) history.back();
+    else location.href = '../index.html';
+  };
+  try { if (localStorage.getItem('studyhub-viewer.invert') === '1') document.body.classList.add('invert'); } catch (e) { }
+  $('inv').onclick = () => { const on = document.body.classList.toggle('invert'); try { localStorage.setItem('studyhub-viewer.invert', on ? '1' : '0'); } catch (e) { } };
+
+  if (!book) { main.innerHTML = '<div class="msg"><h2>Unknown book</h2><p>This link does not point to a book the hub knows.</p></div>'; return; }
+  $('title').textContent = book.title;
+  document.title = book.title;
+  
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../Organic Chemistry Learning App/app/vendor/pdf.worker.min.js';
+
+  let doc;
+  try { doc = await StudyBooks.openPdf(book, pdfjsLib); } catch (e) { doc = null; console.error(e); }
+  if (!doc) { askForFile(); return; }
+
+  function askForFile(err) {
+    main.innerHTML = `<div class="msg"><h2>This book isn't on this device yet</h2>
+      <p>${err ? err + '<br><br>' : ''}Tap <b>Choose PDF</b> and pick <b><bdi>${book.file}</bdi></b> (for example from the Files app, iCloud Drive or OneDrive).
+      It's copied into this app's storage once and then works offline. It is never uploaded anywhere.</p>
+      <p id="st" style="color:var(--acc)"></p>
+      <button class="primary" id="go">Choose PDF…</button></div>`;
+    $('go').onclick = () => $('pick').click();
+    $('pick').onchange = async () => {
+      const f = $('pick').files[0]; if (!f) return;
+      try { await StudyBooks.addFiles(book, [f], m => $('st').textContent = m); location.reload(); }
+      catch (e) { $('st').textContent = 'Could not save: ' + e.message; }
+    };
+  }
+
+  /* ---------- continuous page view, rendering only what's on screen ---------- */
+  const N = doc.numPages;
+  $('ptot').textContent = '/ ' + N;
+  const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+  let zoom = 1;
+  try { zoom = +localStorage.getItem('studyhub-viewer.zoom') || 1; } catch (e) { }
+  const baseW = () => Math.min(main.clientWidth - 20, 1000) * zoom;
+  const els = [];
+  for (let i = 1; i <= N; i++) {
+    const d = document.createElement('div');
+    d.className = 'page'; d.dataset.n = i;
+    d.innerHTML = '<span class="n">' + i + '</span>';
+    main.appendChild(d); els.push(d);
+  }
+  const ratio = {};   // page -> h/w once known
+  function size() {
+    const w = baseW();
+    els.forEach((d, i) => { d.style.width = w + 'px'; d.style.height = (w * (ratio[i + 1] || first.height / first.width)) + 'px'; });
+  }
+  size();
+
+  const rendered = new Map();   // n -> {canvas, task, w}
+  async function render(n) {
+    const d = els[n - 1]; const w = d.clientWidth;
+    const r = rendered.get(n);
+    if (r && r.w === w) return;
+    if (r) { r.task && r.task.cancel(); r.canvas.remove(); }
+    const entry = { w, canvas: document.createElement('canvas'), task: null };
+    rendered.set(n, entry);
+    try {
+      const page = await doc.getPage(n);
+      const vp1 = page.getViewport({ scale: 1 });
+      if (!ratio[n]) { ratio[n] = vp1.height / vp1.width; d.style.height = (w * ratio[n]) + 'px'; }
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vp = page.getViewport({ scale: (w / vp1.width) * dpr });
+      entry.canvas.width = Math.ceil(vp.width); entry.canvas.height = Math.ceil(vp.height);
+      if (rendered.get(n) !== entry) return;
+      d.prepend(entry.canvas);
+      entry.task = page.render({ canvasContext: entry.canvas.getContext('2d'), viewport: vp });
+      await entry.task.promise;
+    } catch (e) { if (e && e.name !== 'RenderingCancelledException') console.warn(e); }
+  }
+  function unload(n) {
+    const r = rendered.get(n); if (!r) return;
+    r.task && r.task.cancel(); r.canvas.width = r.canvas.height = 0; r.canvas.remove(); rendered.delete(n);
+  }
+
+  let cur = 1;
+  function pageAt(y) {   // binary search: last page whose top is above y
+    let lo = 0, hi = N - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (els[m].offsetTop <= y) lo = m; else hi = m - 1; }
+    return lo + 1;
+  }
+  let ut = 0;
+  function update() {
+    clearTimeout(ut);
+    ut = setTimeout(() => {
+      const visible = new Set();
+      const a = pageAt(window.scrollY - 600), b = pageAt(window.scrollY + window.innerHeight + 600);
+      for (let n = a; n <= b; n++) visible.add(n);
+      visible.forEach(n => render(n));
+      // keep memory low on iPad: drop canvases far from view
+      for (const n of [...rendered.keys()]) if (!visible.has(n)) unload(n);
+    }, 60);
+  }
+
+  const currentPage = () => pageAt(window.scrollY + window.innerHeight * 0.35);
+  let st = 0;
+  window.addEventListener('scroll', () => {
+    update();
+    clearTimeout(st);
+    st = setTimeout(() => {
+      cur = currentPage();
+      if (document.activeElement !== $('pnum')) $('pnum').value = cur;
+      try { localStorage.setItem(POS, cur); } catch (e) { }
+    }, 120);
+  }, { passive: true });
+
+  function go(n) {
+    n = Math.max(1, Math.min(N, n | 0)); cur = n;
+    window.scrollTo(0, els[n - 1].offsetTop - 70);
+    $('pnum').value = n;
+  }
+  $('prev').onclick = () => go(currentPage() - 1);
+  $('next').onclick = () => go(currentPage() + 1);
+  $('pnum').onchange = () => go(+$('pnum').value);
+  $('pnum').onkeydown = e => { if (e.key === 'Enter') { go(+$('pnum').value); $('pnum').blur(); } };
+  function setZoom(z) {
+    const p = currentPage();
+    zoom = Math.max(0.5, Math.min(3, z));
+    try { localStorage.setItem('studyhub-viewer.zoom', zoom); } catch (e) { }
+    size(); [...rendered.keys()].forEach(unload); go(p); update();
+  }
+  $('zin').onclick = () => setZoom(zoom * 1.2);
+  $('zout').onclick = () => setZoom(zoom / 1.2);
+  let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => setZoom(zoom), 200); });
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { go(currentPage() + 1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { go(currentPage() - 1); e.preventDefault(); }
+  });
+
+  let start = +params.get('page');
+  if (!start) { try { start = +localStorage.getItem(POS) || 1; } catch (e) { start = 1; } }
+  setTimeout(() => { go(start); update(); }, 0);
+})();
+</script>
+</body>
+</html>
