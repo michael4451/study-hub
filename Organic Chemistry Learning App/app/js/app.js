@@ -73,11 +73,12 @@
     concepts: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7v.5M12 17h.01"/>',
     reactions: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
     read: '<path d="M2 5c3-1.5 6.5-1.5 10 1 3.5-2.5 7-2.5 10-1v14c-3-1.5-6.5-1.5-10 1-3.5-2.5-7-2.5-10-1z"/><path d="M12 6v14"/>',
+    figures: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/>',
     progress: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   };
   const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
   const NAV = [
-    ['today', 'Today'], ['practice', 'Problems'], ['concepts', 'Concepts'], ['reactions', 'Reactions'], ['read', 'Read'], ['progress', 'Progress'],
+    ['today', 'Today'], ['practice', 'Problems'], ['concepts', 'Concepts'], ['reactions', 'Reactions'], ['read', 'Read'], ['figures', 'Figures & tables'], ['progress', 'Progress'],
   ];
 
   function applyTheme() {
@@ -141,7 +142,7 @@
     const parts = (location.hash.slice(2) || 'today').split('/');
     const main = $('#main'); main.innerHTML = ''; window.scrollTo(0, 0);
     const r = parts[0];
-    const views = { today: viewToday, practice: viewPractice, concepts: viewConcepts, reactions: viewReactions, read: viewRead, progress: viewProgress, session: viewSession, sprint: viewSprint, ref: viewRef };
+    const views = { today: viewToday, practice: viewPractice, concepts: viewConcepts, reactions: viewReactions, read: viewRead, figures: viewFigures, progress: viewProgress, session: viewSession, sprint: viewSprint, ref: viewRef };
     (views[r] || viewToday)(main, parts.slice(1));
     updateSide();
   }
@@ -709,9 +710,108 @@
   }
 
   // ------------------------------------------------------------------ READER
+  // Reader settings: one page at a time + fit page by default (switchable, remembered).
+  const readerPrefs = () => Object.assign({ mode: 'single', fit: 'page' }, St.S.settings.reader || {});
+  function setReaderPref(k, v) { St.S.settings.reader = Object.assign(readerPrefs(), { [k]: v }); St.save(); sessionStorage.removeItem('readerZoom'); }
+
   function pageViewer(main, key, numPages, opts = {}) {
+    return readerPrefs().mode === 'single' ? singlePageViewer(main, key, numPages, opts) : scrollPageViewer(main, key, numPages, opts);
+  }
+
+  function readerToggles() {
+    const P = readerPrefs();
+    const rerender = () => route();
+    return H('span', { class: 'seg', style: { display: 'inline-flex', gap: '4px' } },
+      H('button', { class: 'btn sm' + (P.fit === 'page' ? ' primary' : ''), title: 'Fit the whole page on screen', onclick: () => { setReaderPref('fit', 'page'); rerender(); } }, 'Fit page'),
+      H('button', { class: 'btn sm' + (P.fit === 'width' ? ' primary' : ''), title: 'Fit the page width', onclick: () => { setReaderPref('fit', 'width'); rerender(); } }, 'Fit width'),
+      H('button', { class: 'btn sm', title: 'Switch between one page at a time and continuous scrolling', onclick: () => { setReaderPref('mode', P.mode === 'single' ? 'scroll' : 'single'); rerender(); } }, P.mode === 'single' ? '▤ Scroll' : '▢ Single'),
+    );
+  }
+
+  function singlePageViewer(main, key, numPages, opts = {}) {
+    const P = readerPrefs();
+    let zoomF = 1, cur = 1, ratio = opts.ratio || (783.36 / 693.36), token = 0, started = false;
+    let canvas = H('canvas');
+    const pno = H('span', { class: 'pno' }, '1');
+    const chipsBox = H('div', { class: 'pchips', style: { position: 'static', marginTop: '10px', justifyContent: 'center' } });
+    const pageBox = H('div', { class: 'pagebox', style: { margin: '0 auto', position: 'relative' } }, canvas, pno);
+    const stage = H('div', { style: { padding: '10px 0 20px', touchAction: 'pan-y pinch-zoom' } }, pageBox, chipsBox);
+    const pagesBox = H('div', { class: 'single-pages' }, stage);
+    const num = H('input', { type: 'number', min: 1, max: numPages, value: 1, style: { width: '64px', textAlign: 'center' }, onchange: () => goto(+num.value) });
+    const navBox = H('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
+      H('button', { class: 'btn sm', title: 'Previous page (←)', onclick: () => goto(cur - 1) }, '‹'), num, H('span', { class: 'muted', style: { fontSize: '13px' } }, '/ ' + numPages),
+      H('button', { class: 'btn sm', title: 'Next page (→)', onclick: () => goto(cur + 1) }, '›'));
+    function cssWidth() {
+      const availW = Math.max(300, (pagesBox.clientWidth || main.clientWidth || 900) - 8);
+      if (P.fit === 'width') return availW * zoomF;
+      // the toolbar stays on top while you scroll; with keepTop the page sits below other content (figure caption card)
+      const barH = opts.keepTop ? Math.max(80, pagesBox.getBoundingClientRect().top + 24) : (bar.offsetHeight || 50) + 30;
+      const availH = Math.max(300, window.innerHeight - barH - (chipsBox.childElementCount ? 44 : 0));
+      return Math.min(availW, availH / ratio) * zoomF;
+    }
+    async function draw() {
+      const t = ++token;
+      const w = Math.round(cssWidth());
+      pageBox.style.width = w + 'px'; pageBox.style.aspectRatio = String(1 / ratio);
+      pno.textContent = cur;
+      // highlight marks (e.g. a figure caption): [x, y] in PDF points of the book page (crop box starts at 26.82 pt)
+      pageBox.querySelectorAll('.fig-mark').forEach(m => m.remove());
+      for (const [mx, my] of (opts.marks && opts.marks[cur]) || []) {
+        pageBox.append(H('div', { class: 'fig-mark', style: { position: 'absolute', left: ((mx - 26.82 - 6) / 693.36 * 100) + '%', top: ((my - 3) / 783.36 * 100) + '%', width: (84 / 693.36 * 100) + '%', height: (16 / 783.36 * 100) + '%', background: 'rgba(15,154,136,.22)', borderLeft: '3px solid var(--accent)', borderRadius: '3px', pointerEvents: 'none' } }));
+      }
+      try {
+        // draw into a fresh canvas and swap it in only if this is still the latest request
+        const cv = H('canvas');
+        const sz = await OCPdf.renderPage(key, cur, w, cv);
+        if (t !== token) { cv.width = cv.height = 0; return; }
+        canvas.replaceWith(cv); canvas.width = canvas.height = 0; canvas = cv;
+        if (sz && Math.abs(sz.h / sz.w - ratio) > 0.01) { ratio = sz.h / sz.w; draw(); }
+      } catch (e) { console.error(e); }
+    }
+    function goto(p) {
+      p = Math.max(1, Math.min(numPages, p | 0));
+      if (p === cur && started) return;
+      started = true;
+      cur = p; num.value = p;
+      chipsBox.innerHTML = ''; const chips = (opts.chips && opts.chips[p]) || []; chips.forEach(c => chipsBox.append(c));
+      // bring the page up under the toolbar (e.g. when the section list sits above it)
+      const y = pagesBox.getBoundingClientRect().top + window.scrollY - (bar.offsetHeight || 50) - 6;
+      if (!opts.keepTop && (P.fit === 'width' || Math.abs(window.scrollY - y) > 4)) window.scrollTo(0, Math.max(0, y));
+      draw(); opts.onPage && opts.onPage(p);
+    }
+    const zoom = f => { zoomF = Math.max(0.5, Math.min(4, zoomF * f)); draw(); };
+    // swipe left/right to turn pages (only when not zoomed in)
+    let sx = null, sy = 0;
+    stage.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
+    stage.addEventListener('touchend', e => {
+      if (sx === null || (window.visualViewport && window.visualViewport.scale > 1.05)) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goto(cur + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    let rt = 0; const onResize = () => { clearTimeout(rt); rt = setTimeout(draw, 150); };
+    window.addEventListener('resize', onResize);
+    const bar = H('div', { class: 'reader-bar', style: { flexWrap: 'wrap' } },
+      opts.back || null,
+      H('span', { class: 'grow', style: { fontWeight: 600 } }, opts.title || ''),
+      navBox, readerToggles(),
+      H('button', { class: 'btn sm', onclick: () => zoom(1 / 1.15), title: 'Zoom out (−)' }, '−'),
+      H('button', { class: 'btn sm', onclick: () => zoom(1.15), title: 'Zoom in (+)' }, '+'),
+    );
+    cleanup = () => window.removeEventListener('resize', onResize);
+    keyHandler = e => {
+      if (e.key === '+' || e.key === '=') zoom(1.15); else if (e.key === '-') zoom(1 / 1.15);
+      else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goto(cur + 1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goto(cur - 1); }
+    };
+    setTimeout(() => { if (!started) goto(1); }, 30);   // unless the caller already opened a page
+    return { bar, pagesBox, goto: p => goto(p), currentPage: () => cur, single: true };
+  }
+
+  function scrollPageViewer(main, key, numPages, opts = {}) {
     const zoomKey = 'readerZoom';
-    let width = +(sessionStorage.getItem(zoomKey) || 0) || Math.min(860, (main.clientWidth || 900) - (opts.toc ? 300 : 40));
+    const fitW = Math.min(860, (main.clientWidth || 900) - (opts.toc ? 300 : 40));
+    const fitP = Math.min(fitW, (window.innerHeight - 110) / (opts.ratio || (783.36 / 693.36)));
+    let width = +(sessionStorage.getItem(zoomKey) || 0) || (readerPrefs().fit === 'page' ? fitP : fitW);
     const pagesBox = H('div', { class: 'pages' });
     const boxes = [];
     const io = new IntersectionObserver(entries => {
@@ -740,6 +840,7 @@
     const bar = H('div', { class: 'reader-bar' },
       opts.back || null,
       H('span', { class: 'grow', style: { fontWeight: 600 } }, opts.title || ''),
+      readerToggles(),
       H('button', { class: 'btn sm', onclick: () => zoom(1 / 1.15), title: 'Zoom out (−)' }, '−'),
       H('button', { class: 'btn sm', onclick: () => zoom(1.15), title: 'Zoom in (+)' }, '+'),
     );
@@ -759,7 +860,7 @@
       (chips[pg] = chips[pg] || []).push(H('span', { class: 'chip', onclick: () => { const list = problems.filter(x => x.ch === ch && x.page === pg); startSession(list, `Ch ${ch} · problems on p. ${pg}`, 'read'); } }, 'P ' + p.n));
     }
     for (const k in chips) if (chips[k].length > 6) { const n = chips[k].length; const f = chips[k][0]; chips[k] = [f]; f.textContent = `Practise ${n} problems on this page`; }
-    const v = pageViewer(main, OCPdf.chKey(ch), ci.pages, { chips, toc: true, title: `Chapter ${ch} · ${meta.title}`, back: H('a', { class: 'btn sm ghost', href: '#/read' }, '← Chapters') });
+    const v = pageViewer(main, OCPdf.chKey(ch), ci.pages, { chips, toc: true, title: `Chapter ${ch} · ${meta.title}`, back: H('a', { class: 'btn sm ghost', href: '#/read' }, '← Chapters'), onPage: () => onScroll() });
     const toc = H('div', { class: 'toc' },
       H('div', { class: 'eyebrow', style: { padding: '0 10px 6px' } }, 'Sections'),
       H('a', { onclick: () => v.goto(1) }, 'Opening'),
@@ -770,7 +871,7 @@
     const startP = +args[1];
     if (startP) setTimeout(() => v.goto(startP), 60);
     else { const saved = +(localStorage.getItem('oc.read.' + ch) || 0); if (saved > 1) setTimeout(() => v.goto(saved), 60); }
-    const onScroll = () => { localStorage.setItem('oc.read.' + ch, v.currentPage()); const cp = v.currentPage(); $$('.toc a', toc).forEach(a => a.classList.remove('on')); const secs = ci.sections.filter(s => s.p <= cp); const idx = secs.length; const links = $$('.toc a', toc); if (links[idx]) links[idx].classList.add('on'); };
+    function onScroll() { if (!v || !toc) return; localStorage.setItem('oc.read.' + ch, v.currentPage()); const cp = v.currentPage(); $$('.toc a', toc).forEach(a => a.classList.remove('on')); const secs = ci.sections.filter(s => s.p <= cp); const idx = secs.length; const links = $$('.toc a', toc); if (links[idx]) links[idx].classList.add('on'); };
     window.addEventListener('scroll', onScroll, { passive: true });
     const prevClean = cleanup; cleanup = () => { prevClean && prevClean(); window.removeEventListener('scroll', onScroll); };
   }
@@ -806,6 +907,96 @@
       const v = pageViewer(main, key, n, { title: r.title, ratio: sz.h / sz.w, back: H('a', { class: 'btn sm ghost', href: '#/read' }, '← Back') });
       main.append(H('div', { class: 'narrow', style: { maxWidth: 'none' } }, v.bar, v.pagesBox));
     } catch (e) { holder.innerHTML = 'Could not open: ' + esc(e.message); }
+  }
+
+  // ------------------------------------------------------------------ FIGURES & TABLES
+  // OC_FIGS rows: [kind F|T, chapter, number ("4.2a" style suffix allowed), full-book PDF page, caption y, caption]
+  const FIGS = (window.OC_FIGS || []).map(([k, ch, n, p, x, y, cap]) => ({ k, ch, n: String(n), p, x, y, cap, id: k + ch + '.' + n, label: (k === 'F' ? 'Figure ' : 'Table ') + ch + '.' + n }));
+  const figPrefs = () => Object.assign({ kind: 'all', ch: 0, q: '' }, JSON.parse(sessionStorage.getItem('oc.figs') || '{}'));
+  const setFigPrefs = o => sessionStorage.setItem('oc.figs', JSON.stringify(Object.assign(figPrefs(), o)));
+  function parseFigQuery(q) {
+    const m = q.trim().toLowerCase().match(/^(fig(?:ure)?\.?|tab(?:le)?\.?)?\s*(\d+)\.(\d+[a-z]?)$/);
+    if (!m) return null;
+    const kind = m[1] ? (m[1].startsWith('t') ? 'T' : 'F') : null;
+    const hits = FIGS.filter(f => f.ch === +m[2] && (f.n === m[3] || f.n.replace(/[a-z]$/, '') === m[3]) && (!kind || f.k === kind));
+    return hits;
+  }
+
+  function viewFigures(main, args) {
+    if (args[0]) return viewFigure(main, decodeURIComponent(args[0]));
+    const pr = figPrefs();
+    const wrap = H('div', { class: 'wrap' },
+      H('div', { class: 'eyebrow' }, 'The book'), H('h1', { class: 'mt8' }, 'Figures & tables'),
+      H('p', { class: 'lede' }, `All ${FIGS.filter(f => f.k === 'F').length} figures and ${FIGS.filter(f => f.k === 'T').length} tables, by their number in the book. Type a number like 4.2 or “table 3.1”, or search the captions.`));
+    const input = H('input', { type: 'search', placeholder: 'Go to 4.2, table 3.1 … or search captions', value: pr.q, style: { flex: '1', minWidth: '220px', fontSize: '16px', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--line)', background: 'var(--panel)', color: 'var(--ink)' } });
+    const kinds = H('span', { style: { display: 'inline-flex', gap: '6px' } }, [['all', 'All'], ['F', 'Figures'], ['T', 'Tables']].map(([k, l]) => H('span', { class: 'chip' + (pr.kind === k ? ' on' : ''), onclick: () => { setFigPrefs({ kind: k }); route(); } }, l)));
+    const chips = H('div', { class: 'picker', style: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '12px' } },
+      H('span', { class: 'chip' + (!pr.ch ? ' on' : ''), onclick: () => { setFigPrefs({ ch: 0 }); route(); } }, 'All chapters'),
+      CH.map(c => H('span', { class: 'chip' + (pr.ch === c.ch ? ' on' : ''), title: c.title, onclick: () => { setFigPrefs({ ch: c.ch }); route(); } }, c.ch)));
+    const list = H('div', { class: 'mt16' });
+    wrap.append(H('div', { class: 'row mt16', style: { gap: '10px', flexWrap: 'wrap', alignItems: 'center' } }, input, kinds), chips, list);
+    main.append(wrap);
+
+    function draw() {
+      const q = input.value.trim();
+      setFigPrefs({ q });
+      let rows;
+      const exact = q ? parseFigQuery(q) : null;
+      if (exact) rows = exact;
+      else {
+        const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+        rows = FIGS.filter(f => (pr.kind === 'all' || f.k === pr.kind) && (!pr.ch || f.ch === pr.ch) &&
+          words.every(w => (f.label + ' ' + f.cap).toLowerCase().includes(w)));
+      }
+      list.innerHTML = '';
+      if (!rows.length) { list.append(H('div', { class: 'empty' }, 'Nothing matches that.')); return; }
+      let lastCh = 0, grid;
+      for (const f of rows) {
+        if (f.ch !== lastCh) {
+          lastCh = f.ch; const meta = chMeta(f.ch);
+          list.append(H('div', { class: 'part-h' }, H('span', { class: 'eyebrow' }, 'Chapter ' + f.ch), H('span', { class: 'muted', style: { fontSize: '13px' } }, meta ? meta.title : '')));
+          grid = H('div', { class: 'chgrid' }); list.append(grid);
+        }
+        grid.append(H('a', { class: 'chtile', href: '#/figures/' + encodeURIComponent(f.id), style: { textDecoration: 'none', color: 'inherit' } },
+          H('div', { class: 'num', style: { color: f.k === 'T' ? 'var(--amber)' : 'var(--accent)', fontWeight: 600 } }, f.label),
+          H('div', { class: 't', style: { fontWeight: 400, fontSize: '13px', display: '-webkit-box', WebkitLineClamp: '3', WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '0' } }, f.cap || '—'),
+          H('div', { class: 'meta' }, H('span', {}, 'p. ' + (f.p - 1)), H('span', {}, 'Open →'))));
+      }
+    }
+    let t = 0;
+    input.oninput = () => { clearTimeout(t); t = setTimeout(draw, 120); };
+    input.onkeydown = e => { if (e.key === 'Enter') { const hits = parseFigQuery(input.value); if (hits && hits.length === 1) location.hash = '#/figures/' + encodeURIComponent(hits[0].id); } };
+    draw();
+    if (!pr.q) setTimeout(() => input.focus({ preventScroll: true }), 50);
+  }
+
+  function viewFigure(main, id) {
+    const i = FIGS.findIndex(f => f.id === id);
+    if (i < 0) { location.hash = '#/figures'; return; }
+    const f = FIGS[i], prev = FIGS[i - 1], next = FIGS[i + 1];
+    const loc = OCPdf.locate(f.p);
+    if (!loc) { main.append(H('div', { class: 'empty' }, 'That page is not in the book index.')); return; }
+    const marks = { [loc.page]: [[f.x || 0, f.y]] };
+    const v = pageViewer(main, loc.key, loc.pages, {
+      title: f.label, marks, keepTop: true,
+      back: H('a', { class: 'btn sm ghost', href: '#/figures' }, '← All figures'),
+    });
+    const head = H('div', { class: 'card', style: { margin: '0 0 12px', padding: '12px 16px' } },
+      H('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+        H('div', {}, H('b', { style: { color: f.k === 'T' ? 'var(--amber)' : 'var(--accent)' } }, f.label), H('span', { class: 'muted', style: { fontSize: '13px' } }, ` · Chapter ${f.ch} · book p. ${f.p - 1}`)),
+        H('span', { class: 'row', style: { gap: '6px' } },
+          prev ? H('a', { class: 'btn sm', href: '#/figures/' + encodeURIComponent(prev.id) }, '‹ ' + prev.label.replace('Figure', 'Fig.')) : null,
+          next ? H('a', { class: 'btn sm', href: '#/figures/' + encodeURIComponent(next.id) }, next.label.replace('Figure', 'Fig.') + ' ›') : null,
+          H('a', { class: 'btn sm ghost', href: `#/read/${f.ch}/${loc.key === OCPdf.chKey(f.ch) ? loc.page : 1}` }, 'Read chapter here'))),
+      f.cap ? H('div', { style: { marginTop: '6px', fontSize: '14px', color: 'var(--ink2)' } }, f.cap) : null);
+    main.append(H('div', { class: 'narrow', style: { maxWidth: 'none' } }, v.bar, head, v.pagesBox));
+    setTimeout(() => v.goto(loc.page), 0);
+    const prevKey = keyHandler;
+    keyHandler = e => {
+      if (e.key === '[' && prev) location.hash = '#/figures/' + encodeURIComponent(prev.id);
+      else if (e.key === ']' && next) location.hash = '#/figures/' + encodeURIComponent(next.id);
+      else prevKey && prevKey(e);
+    };
   }
 
   // ------------------------------------------------------------------ PROGRESS

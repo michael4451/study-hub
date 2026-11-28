@@ -135,7 +135,8 @@ async function renderPages(container, first, _unused, scale, findText, onPage) {
   first = Math.max(1, Math.min(N, first | 0));
   const p0 = await doc.getPage(first);
   if (token !== renderToken) return null;
-  if (container.clientWidth < 760) scale = Math.min(scale, (container.clientWidth - 30) / p0.getViewport({ scale: 1 }).width);
+  if (typeof scale === 'function') scale = scale(p0.getViewport({ scale: 1 }), container);
+  else if (container.clientWidth < 760) scale = Math.min(scale, (container.clientWidth - 30) / p0.getViewport({ scale: 1 }).width);
   const base = p0.getViewport({ scale });
   container.innerHTML = '';
   const divs = [];
@@ -213,7 +214,7 @@ function buildNav() {
   const cur = location.hash || '#/';
   const item = (href, html) => `<button data-h="${href}" class="${cur === href || (href !== '#/' && cur.startsWith(href + '/')) ? 'on' : ''}">${html}</button>`;
   let h = item('#/', '<span class="num">⌂</span>Dashboard') + item('#/problems', '<span class="num">✎</span>All problems') +
-    item('#/book', '<span class="num">❐</span>Read the book') + item('#/tools', '<span class="num">ƒ</span>Tools & solvers') +
+    item('#/book', '<span class="num">❐</span>Read the book') + item('#/eq', '<span class="num">( )</span>Equations') + item('#/tools', '<span class="num">ƒ</span>Tools & solvers') +
     item('#/formulas', '<span class="num">Σ</span>Formula sheet');
   let part = '';
   for (const c of chapters) {
@@ -229,7 +230,9 @@ function route() {
   const h = (location.hash || '#/').slice(1).split('/').filter(Boolean);
   buildNav();
   main.scrollTop = 0;
+  readerKeys = null; window.onresize = null;
   if (!h.length) return viewDash();
+  if (h[0] === 'eq') return viewEquations(h[1] ? decodeURIComponent(h[1]) : null);
   if (h[0] === 'ch') return viewChapter(h[1]);
   if (h[0] === 'p') return viewProblem(decodeURIComponent(h[1]));
   if (h[0] === 'problems') return viewAll();
@@ -361,27 +364,216 @@ function viewFormulas() {
   </div>`;
 }
 
-let bookPage = 26, bookScale = 1.3;
+/* ---------- Equations: every numbered equation, by its number ---------- */
+// QM_EQS rows: [chapter, number, PDF page, top, bottom, left, right] in PDF points (top-left origin)
+const EQS = (window.QM_EQS || []).map(([ch, n, p, y0, y1, x0, x1]) => ({ id: ch + '.' + n, ch: String(ch), n, p, y0, y1, x0, x1 }));
+const eqMap = Object.fromEntries(EQS.map(e => [e.id, e]));
+const EQ_CHS = [...new Set(EQS.map(e => e.ch))];
+let cropQueue = Promise.resolve(), cropsRunning = 0;
+const cropWaiting = [];
+function queueCrop(job) {   // at most 3 crops render at once
+  return new Promise((res, rej) => { cropWaiting.push({ job, res, rej }); pumpCrops(); });
+}
+function pumpCrops() {
+  while (cropsRunning < 3 && cropWaiting.length) {
+    const { job, res, rej } = cropWaiting.shift(); cropsRunning++;
+    job().then(res, rej).finally(() => { cropsRunning--; pumpCrops(); });
+  }
+}
+async function eqCanvas(e, cssW, pad = 0) {
+  const doc = await loadPdf();
+  const page = await doc.getPage(e.p);
+  const x0 = e.x0, x1 = e.x1, y0 = Math.max(0, e.y0 - pad), y1 = e.y1 + pad;
+  const s = cssW / (x1 - x0), dpr = Math.min(window.devicePixelRatio || 1, 2), S = s * dpr;
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil((x1 - x0) * S); cv.height = Math.ceil((y1 - y0) * S);
+  cv.style.width = '100%'; cv.style.maxWidth = cssW + 'px'; cv.style.display = 'block';
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: S }), transform: [1, 0, 0, 1, -x0 * S, -y0 * S] }).promise;
+  return cv;
+}
+function parseEq(q) {
+  const m = String(q || '').trim().replace(/^eq(uation)?\.?\s*/i, '').replace(/[()\s]/g, '').toUpperCase().match(/^([0-9]+|A)\.([0-9]+)$/);
+  return m ? m[1] + '.' + (+m[2]) : null;
+}
+
+function viewEquations(id) {
+  if (id) return viewEquation(id);
+  const ch = sessionStorage.getItem('qm-eqch') || '1';
+  const q0 = sessionStorage.getItem('qm-eqq') || '';
+  main.innerHTML = `<div class="wrap"><h1>Equations</h1>
+    <p class="sub">All ${EQS.length.toLocaleString()} numbered equations in the book. Type a number like <b>2.53</b> or <b>A.20</b> and press Enter, or pick a chapter.</p>
+    <div class="row" style="gap:10px;margin:14px 0 10px;flex-wrap:wrap">
+      <input id="eqq" type="search" inputmode="decimal" placeholder="Equation number, e.g. 2.53" value="${esc(q0)}" style="flex:1;min-width:220px;font-size:17px;padding:10px 14px">
+      <button class="btn primary" id="eqgo">Go</button>
+    </div>
+    <div class="row" id="eqch" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${EQ_CHS.map(c => `<button class="btn sm${c === ch && !q0 ? ' primary' : ''}" data-c="${c}">${c === 'A' ? 'Appendix' : 'Ch ' + c}</button>`).join('')}</div>
+    <div id="eqinfo" class="muted" style="font-size:13px;margin:8px 0"></div>
+    <div id="eqgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px"></div></div>`;
+  const grid = $('#eqgrid'), input = $('#eqq');
+  const io = new IntersectionObserver(ents => ents.forEach(en => {
+    if (!en.isIntersecting) return; io.unobserve(en.target);
+    const e = eqMap[en.target.dataset.eq], box = en.target.querySelector('.cv');
+    queueCrop(() => eqCanvas(e, 300)).then(cv => { box.innerHTML = ''; box.appendChild(cv); }).catch(err => { box.innerHTML = err.message === 'need-file' ? '<span class="muted">Load the book first (Read the book)</span>' : ''; });
+  }), { root: null, rootMargin: '400px 0px' });
+  function draw() {
+    const q = input.value.trim(); sessionStorage.setItem('qm-eqq', q);
+    const cur = sessionStorage.getItem('qm-eqch') || '1';
+    let rows;
+    if (q) { const pref = q.replace(/[()\s]/g, '').toUpperCase(); rows = EQS.filter(e => e.id === pref || e.id.startsWith(pref.endsWith('.') ? pref : pref + (pref.includes('.') ? '' : '.'))); }
+    else rows = EQS.filter(e => e.ch === cur);
+    $('#eqch').querySelectorAll('button').forEach(b => b.classList.toggle('primary', !q && b.dataset.c === cur));
+    $('#eqinfo').textContent = q ? `${rows.length} equation${rows.length === 1 ? '' : 's'} starting with ${q}` : `${rows.length} equations in ${cur === 'A' ? 'the appendix' : 'chapter ' + cur}${chMap[cur] ? ' · ' + chMap[cur].title : ''}`;
+    io.disconnect();
+    grid.innerHTML = rows.slice(0, 400).map(e => `<button class="card" data-eq="${e.id}" style="text-align:left;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;gap:6px">
+      <span class="row" style="justify-content:space-between"><b class="mono">(${e.id})</b><span class="muted" style="font-size:12px">p. ${e.p - 13}</span></span>
+      <span class="cv" style="display:block;min-height:46px;background:#fff;border-radius:6px;overflow:hidden"></span></button>`).join('');
+    grid.querySelectorAll('[data-eq]').forEach(b => { b.onclick = () => location.hash = '#/eq/' + b.dataset.eq; io.observe(b); });
+  }
+  const go = () => { const id = parseEq(input.value); if (id && eqMap[id]) location.hash = '#/eq/' + id; else draw(); };
+  $('#eqgo').onclick = go;
+  input.onkeydown = e => { if (e.key === 'Enter') go(); };
+  let t = 0; input.oninput = () => { clearTimeout(t); t = setTimeout(draw, 150); };
+  $('#eqch').querySelectorAll('button').forEach(b => b.onclick = () => { sessionStorage.setItem('qm-eqch', b.dataset.c); input.value = ''; draw(); });
+  draw();
+  if (!q0) setTimeout(() => input.focus({ preventScroll: true }), 50);
+}
+
+function viewEquation(id) {
+  const e = eqMap[parseEq(id) || id];
+  if (!e) { location.hash = '#/eq'; return; }
+  const i = EQS.indexOf(e), prev = EQS[i - 1], next = EQS[i + 1];
+  const c = chMap[e.ch];
+  main.innerHTML = `<div class="wrap" style="max-width:1000px">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <a href="#/eq" style="text-decoration:none;font-size:14px">← All equations</a>
+      <span class="row" style="gap:6px">
+        <input id="eqj" type="search" inputmode="decimal" placeholder="Go to…" style="width:110px">
+        <button class="btn sm" id="eqp" ${prev ? '' : 'disabled'}>◀ ${prev ? '(' + prev.id + ')' : ''}</button>
+        <button class="btn sm" id="eqn" ${next ? '' : 'disabled'}>${next ? '(' + next.id + ')' : ''} ▶</button></span></div>
+    <h1 style="margin-top:14px">Equation (${e.id})</h1>
+    <div class="muted" style="font-size:14px;margin-bottom:14px">${e.ch === 'A' ? 'Appendix' : 'Chapter ' + e.ch}${c ? ' · ' + esc(c.title) : ''} · book p. ${e.p - 13} (PDF p. ${e.p})</div>
+    <div class="card" style="padding:14px;background:#fff" id="eqbig"><div class="muted" style="padding:20px">Loading…</div></div>
+    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn primary" id="eqpage">Open the page in the book</button>
+      <button class="btn" id="eqmore">Show more around it</button></div></div>`;
+  let pad = 0;
+  const big = () => eqCanvas(e, Math.min(900, $('#eqbig').clientWidth - 28), pad).then(cv => { $('#eqbig').innerHTML = ''; $('#eqbig').appendChild(cv); })
+    .catch(err => { $('#eqbig').innerHTML = err.message === 'need-file' ? needBookHTML() : esc(err.message); });
+  big();
+  $('#eqmore').onclick = () => { pad += 60; big(); };
+  $('#eqpage').onclick = () => { bookMarks = { page: e.p, marks: [[e.y0, e.y1]] }; location.hash = '#/book/' + e.p; };
+  if (prev) $('#eqp').onclick = () => location.hash = '#/eq/' + prev.id;
+  if (next) $('#eqn').onclick = () => location.hash = '#/eq/' + next.id;
+  $('#eqj').onkeydown = ev => { if (ev.key === 'Enter') { const j = parseEq(ev.target.value); if (j && eqMap[j]) location.hash = '#/eq/' + j; } };
+  readerKeys = ev => {
+    if (ev.key === 'ArrowLeft' && prev) location.hash = '#/eq/' + prev.id;
+    else if (ev.key === 'ArrowRight' && next) location.hash = '#/eq/' + next.id;
+  };
+}
+
+/* Reader settings: one page at a time + fit page by default (switchable, remembered on this device). */
+const readerPrefs = () => { try { return Object.assign({ mode: 'single', fit: 'page' }, JSON.parse(localStorage.getItem('qm-reader') || '{}')); } catch (e) { return { mode: 'single', fit: 'page' }; } };
+function setReaderPref(k, v) { try { localStorage.setItem('qm-reader', JSON.stringify(Object.assign(readerPrefs(), { [k]: v }))); } catch (e) {} }
+
+/* One page at a time, sized to fit the page (or its width) in the container. */
+let singleToken = 0;
+async function renderSingle(container, n, zoomF, fit, marks) {
+  const token = ++singleToken;
+  let doc;
+  try { doc = await loadPdf(); } catch (e) { container.innerHTML = e.message === 'need-file' ? needBookHTML() : `<div class="drop">${esc(e.message)}</div>`; return null; }
+  if (token !== singleToken) return null;
+  n = Math.max(1, Math.min(doc.numPages, n | 0));
+  const page = await doc.getPage(n);
+  if (token !== singleToken) return null;
+  const v1 = page.getViewport({ scale: 1 });
+  const cw = container.clientWidth - 28, ch = container.clientHeight - 28;
+  const scale = (fit === 'width' ? cw / v1.width : Math.min(cw / v1.width, ch / v1.height)) * zoomF;
+  const css = page.getViewport({ scale });
+  const vp = page.getViewport({ scale: scale * Math.min(window.devicePixelRatio || 1, 2) });
+  const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+  cv.style.width = css.width + 'px'; cv.style.height = css.height + 'px';
+  const div = document.createElement('div'); div.className = 'pg'; div.style.cssText = 'flex:none;margin:auto'; div.appendChild(cv);
+  await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+  if (token !== singleToken) return null;
+  for (const m of marks || []) {   // [top, bottom] in PDF points
+    const mk = document.createElement('div'); mk.className = 'mark';
+    mk.style.top = (m[0] * scale) + 'px'; mk.style.height = ((m[1] - m[0]) * scale) + 'px'; div.appendChild(mk);
+    const band = document.createElement('div');
+    band.style.cssText = `position:absolute;left:0;right:0;top:${m[0] * scale}px;height:${(m[1] - m[0]) * scale}px;background:rgba(124,92,255,.10);pointer-events:none`;
+    div.appendChild(band);
+  }
+  container.innerHTML = ''; container.appendChild(div); container.scrollTop = 0;
+  if (marks && marks.length && fit === 'width') container.scrollTop = Math.max(0, marks[0][0] * scale - 80);
+  return { n, numPages: doc.numPages };
+}
+
+function readerToolbarHTML() {
+  const P = readerPrefs();
+  return `<span class="row" style="gap:4px">
+    <button class="btn sm${P.fit === 'page' ? ' primary' : ''}" data-fit="page" title="Fit the whole page on screen">Fit page</button>
+    <button class="btn sm${P.fit === 'width' ? ' primary' : ''}" data-fit="width" title="Fit the page width">Fit width</button>
+    <button class="btn sm" data-mode="${P.mode === 'single' ? 'scroll' : 'single'}" title="One page at a time / continuous scrolling">${P.mode === 'single' ? '▤ Scroll' : '▢ Single'}</button></span>`;
+}
+function bindReaderToolbar(root, rerender) {
+  root.querySelectorAll('[data-fit]').forEach(b => b.onclick = () => { setReaderPref('fit', b.dataset.fit); rerender(); });
+  root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setReaderPref('mode', b.dataset.mode); rerender(); });
+}
+/* swipe left/right on an element to turn pages */
+function onSwipe(el, fn) {
+  let sx = null, sy = 0;
+  el.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (sx === null || (window.visualViewport && window.visualViewport.scale > 1.05)) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) fn(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+let readerKeys = null;
+document.addEventListener('keydown', e => { if (readerKeys && !(e.target.matches && e.target.matches('input, textarea, select, [contenteditable]'))) readerKeys(e); });
+
+let bookPage = 26, bookZoom = 1, bookMarks = null;
 function viewBook(page) {
   if (page) bookPage = page;
+  const P = readerPrefs();
   main.innerHTML = `<div class="pv" style="grid-template-columns:1fr"><div class="book" style="height:100vh">
-    <div class="toolbar">
-      <button class="btn sm" id="bp">◀</button><input type="number" id="bn" value="${bookPage}" style="width:76px"><button class="btn sm" id="bx">▶</button>
+    <div class="toolbar" style="flex-wrap:wrap">
+      <button class="btn sm" id="bp" title="Previous page (←)">◀</button><input type="number" id="bn" value="${bookPage}" style="width:76px"><span class="muted" style="font-size:13px" id="btot"></span><button class="btn sm" id="bx" title="Next page (→)">▶</button>
       <span class="muted" style="font-size:13px" id="bt"></span>
-      <select id="bsec" style="max-width:320px"><option value="">Jump to section…</option>${QM.sections.map(s => `<option value="${s[2]}">${s[0].endsWith('.F') ? '' : s[0] + ' '}${esc(s[1])}</option>`).join('')}</select>
-      <span class="sp"></span><button class="btn sm" id="zo">−</button><button class="btn sm" id="zi">+</button>
-    </div><div class="pdfwrap" id="pw"></div></div></div>`;
-  let view = null;
-  const label = n => { bookPage = n; $('#bn').value = n; history.replaceState(null, '', '#/book/' + n); $('#bt').textContent = 'book p. ' + (n - 13); };
-  const open = () => renderPages($('#pw'), bookPage, 0, bookScale, null, label).then(v => { view = v; });
-  const go = n => { n = Math.max(1, n | 0); label(n); if (view) view.goTo(n); else open(); };
-  const cur = () => view ? view.current() : bookPage;
+      <select id="bsec" style="max-width:260px"><option value="">Jump to section…</option>${QM.sections.map(s => `<option value="${s[2]}">${s[0].endsWith('.F') ? '' : s[0] + ' '}${esc(s[1])}</option>`).join('')}</select>
+      <span class="sp"></span>${readerToolbarHTML()}<button class="btn sm" id="zo">−</button><button class="btn sm" id="zi">+</button>
+    </div><div class="pdfwrap" id="pw"${P.mode === 'single' ? ' style="justify-content:flex-start"' : ''}></div></div></div>`;
+  const pw = $('#pw');
+  let view = null, total = 0;
+  const label = n => { if (!document.body.contains(pw)) return; bookPage = n; $('#bn').value = n; history.replaceState(null, '', '#/book/' + n); $('#bt').textContent = 'book p. ' + (n - 13); };
+  let go, cur;
+  if (P.mode === 'single') {
+    const show = n => renderSingle(pw, n, bookZoom, P.fit, bookMarks && bookMarks.page === n ? bookMarks.marks : null).then(r => { if (r) { total = r.numPages; $('#btot').textContent = '/ ' + total; label(r.n); } });
+    go = n => { n = Math.max(1, n | 0); if (total) n = Math.min(total, n); label(n); show(n); };
+    cur = () => bookPage;
+    onSwipe(pw, d => go(cur() + d));
+    readerKeys = e => {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(cur() + 1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur() - 1); }
+    };
+    let rt = 0; window.onresize = () => { clearTimeout(rt); rt = setTimeout(() => { if (document.body.contains(pw)) show(cur()); }, 150); };
+  } else {
+    readerKeys = null;
+    const scaleFn = (v1, c) => { const cw = c.clientWidth - 30, ch = c.clientHeight - 30; return (P.fit === 'width' ? cw / v1.width : Math.min(cw / v1.width, ch / v1.height)) * bookZoom; };
+    const open = () => renderPages(pw, bookPage, 0, scaleFn, null, label).then(v => { view = v; if (v) $('#btot').textContent = '/ ' + v.numPages; });
+    go = n => { n = Math.max(1, n | 0); label(n); if (view) view.goTo(n); else open(); };
+    cur = () => view ? view.current() : bookPage;
+    go.open = open;
+  }
   $('#bp').onclick = () => go(cur() - 1); $('#bx').onclick = () => go(cur() + 1);
   $('#bn').onchange = () => go(+$('#bn').value);
-  $('#bsec').onchange = () => { if ($('#bsec').value) go(+$('#bsec').value); };
-  const zoom = f => { bookScale *= f; bookPage = cur(); view = null; open(); };
+  $('#bsec').onchange = () => { if ($('#bsec').value) { bookMarks = null; go(+$('#bsec').value); } };
+  const rerender = () => { bookPage = cur(); viewBook(); };
+  bindReaderToolbar(main, rerender);
+  const zoom = f => { bookZoom = Math.max(0.4, Math.min(4, bookZoom * f)); rerender(); };
   $('#zi').onclick = () => zoom(1.15); $('#zo').onclick = () => zoom(1 / 1.15);
-  label(bookPage); open();
+  label(bookPage);
+  if (P.mode === 'single') go(bookPage); else go.open();
 }
 
 let probScale = 1.25;

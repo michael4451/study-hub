@@ -29,6 +29,9 @@
   .msg h2 { margin: 0 0 8px; font-size: 19px; }
   .msg p { color: var(--mut); margin: 0 0 14px; }
   .primary { background: var(--acc); color: #fff; border-color: var(--acc); font-weight: 600; }
+  #pages.single { padding-bottom: 20px; }
+  .seg { display: inline-flex; gap: 4px; }
+  header { flex-wrap: wrap; }
   @media (max-width: 560px) { .hide-sm { display: none; } }
 </style>
 </head>
@@ -87,9 +90,87 @@
     };
   }
 
-  /* ---------- continuous page view, rendering only what's on screen ---------- */
   const N = doc.numPages;
   $('ptot').textContent = '/ ' + N;
+  // keep the pages clear of the toolbar even when it wraps onto two lines
+  const padTop = () => { main.style.paddingTop = (document.querySelector('header').offsetHeight + 12) + 'px'; };
+  window.addEventListener('resize', padTop);
+
+  /* ---------- reader settings: one page at a time + fit page by default ---------- */
+  const PREFS = 'studyhub-viewer.prefs';
+  let prefs = { mode: 'single', fit: 'page' };
+  try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch (e) { }
+  const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) { } };
+  {
+    const mk = (label, title, on, fn) => { const b = document.createElement('button'); b.textContent = label; b.title = title; if (on) b.className = 'primary'; b.onclick = fn; return b; };
+    const pageNow = () => +$('pnum').value || 1;
+    const reopen = () => { const u = new URL(location.href); u.searchParams.set('page', pageNow()); location.replace(u.href); };
+    const box = document.createElement('span'); box.className = 'seg';
+    box.append(
+      mk('Fit page', 'Fit the whole page on screen', prefs.fit === 'page', () => { prefs.fit = 'page'; savePrefs(); reopen(); }),
+      mk('Fit width', 'Fit the page width', prefs.fit === 'width', () => { prefs.fit = 'width'; savePrefs(); reopen(); }),
+      mk(prefs.mode === 'single' ? '▤ Scroll' : '▢ Single', 'One page at a time / continuous scrolling', false, () => { prefs.mode = prefs.mode === 'single' ? 'scroll' : 'single'; savePrefs(); reopen(); }));
+    $('zout').before(box);
+  }
+  padTop();
+  let start = +params.get('page');
+  if (!start) { try { start = +localStorage.getItem(POS) || 1; } catch (e) { start = 1; } }
+
+  if (prefs.mode === 'single') {
+    /* ---------- one page at a time ---------- */
+    let cur = 1, zf = 1, token = 0;
+    try { zf = +localStorage.getItem('studyhub-viewer.szoom') || 1; } catch (e) { }
+    main.classList.add('single');
+    const d = document.createElement('div'); d.className = 'page';
+    const num = document.createElement('span'); num.className = 'n'; d.appendChild(num);
+    main.appendChild(d);
+    async function draw() {
+      const t = ++token;
+      const page = await doc.getPage(cur); if (t !== token) return;
+      const v1 = page.getViewport({ scale: 1 });
+      const top = document.querySelector('header').offsetHeight + 12;
+      const availW = main.clientWidth - 20, availH = window.innerHeight - top - 30;
+      const scale = (prefs.fit === 'width' ? Math.min(availW, 1400) / v1.width : Math.min(availW / v1.width, availH / v1.height)) * zf;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vp = page.getViewport({ scale: scale * dpr });
+      const cv = document.createElement('canvas'); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+      d.style.width = (v1.width * scale) + 'px'; d.style.height = (v1.height * scale) + 'px';
+      try { await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; } catch (e) { return; }
+      if (t !== token) return;
+      const old = d.querySelector('canvas'); if (old) { old.width = old.height = 0; old.remove(); }
+      d.prepend(cv); num.textContent = cur;
+    }
+    const go = n => {
+      cur = Math.max(1, Math.min(N, n | 0)); $('pnum').value = cur;
+      try { localStorage.setItem(POS, cur); } catch (e) { }
+      window.scrollTo(0, 0); draw();
+    };
+    $('prev').onclick = () => go(cur - 1);
+    $('next').onclick = () => go(cur + 1);
+    $('pnum').onchange = () => go(+$('pnum').value);
+    $('pnum').onkeydown = e => { if (e.key === 'Enter') { go(+$('pnum').value); $('pnum').blur(); } };
+    const setZ = z => { zf = Math.max(0.5, Math.min(4, z)); try { localStorage.setItem('studyhub-viewer.szoom', zf); } catch (e) { } draw(); };
+    $('zin').onclick = () => setZ(zf * 1.2);
+    $('zout').onclick = () => setZ(zf / 1.2);
+    let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 200); });
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { go(cur + 1); e.preventDefault(); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { go(cur - 1); e.preventDefault(); }
+    });
+    // swipe left/right to turn the page (not while pinch-zoomed)
+    let sx = null, sy = 0;
+    main.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
+    main.addEventListener('touchend', e => {
+      if (sx === null || (window.visualViewport && window.visualViewport.scale > 1.05)) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    go(start);
+    return;
+  }
+
+  /* ---------- continuous page view, rendering only what's on screen ---------- */
   const first = (await doc.getPage(1)).getViewport({ scale: 1 });
   let zoom = 1;
   try { zoom = +localStorage.getItem('studyhub-viewer.zoom') || 1; } catch (e) { }
@@ -189,8 +270,6 @@
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') { go(currentPage() - 1); e.preventDefault(); }
   });
 
-  let start = +params.get('page');
-  if (!start) { try { start = +localStorage.getItem(POS) || 1; } catch (e) { start = 1; } }
   setTimeout(() => { go(start); update(); }, 0);
 })();
 </script>

@@ -145,7 +145,7 @@
   const APPS = [
     { id: 'ochem', name: 'OChem Studio', what: 'Organic Chemistry · Bruice', icon: '⬡', c: '#0f9a88',
       href: 'Organic Chemistry Learning App/OChem Studio.html', books: ['ochem'],
-      desc: 'All 2,071 book problems with spaced repetition, concept checks, reaction cards and the full book.',
+      desc: 'All 2,071 book problems with spaced repetition, concept checks, reaction cards, every figure and table by number, and the full book.',
       stat: () => { const s = ls('ochem-studio.v1'); const n = s && s.srs ? Object.keys(s.srs).length : 0; return n ? n + ' items practised' : ''; } },
     { id: 'bioc', name: 'לומדים ביוכימיה', what: 'Biochemistry · Lehninger', icon: '🧬', c: '#d6336c', rtl: true,
       href: 'Biochemistry App/index.html', books: ['bioc-a', 'bioc-b'],
@@ -153,7 +153,7 @@
       stat: () => { const s = ls('bioc-study-v1'); const n = s && s.cards ? Object.keys(s.cards).length : 0; return n ? n + ' cards studied' : ''; } },
     { id: 'qm', name: 'Quantum Workbench', what: 'Quantum Mechanics · Griffiths', icon: 'ψ', c: '#7048e8',
       href: 'Quantum Mechanics App/app/index.html', books: ['qm'],
-      desc: 'All 491 problems with hints, steps and answer checks, plus plotters, solvers and a formula sheet.',
+      desc: 'All 491 problems with hints, steps and answer checks, every equation by number, plus plotters, solvers and a formula sheet.',
       stat: () => { const s = ls('qm-workbench-v1'); const n = s && s.p ? Object.values(s.p).filter(p => p.s === 'solved').length : 0; return n ? n + ' / 491 solved' : ''; } },
     { id: 'orb', name: 'Orbital Lab', what: 'Chemistry · spdf & orbitals', icon: '⚛', c: '#1c7ed6',
       href: 'Chemistry Helpful App/index.html', books: [],

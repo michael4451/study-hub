@@ -211,5 +211,11 @@
   async function pageCount(key) { return (await getDoc(key)).numPages; }
   async function pageSize(key, pn) { const p = await getPage(key, pn); const v = p.getViewport({ scale: 1 }); return { w: v.width, h: v.height }; }
 
-  window.OCPdf = { getDoc, renderCrop, renderPage, pageCount, pageSize, chKey: ch => 'C-' + String(ch).padStart(2, '0') };
+  // full-book page number -> { key, page } inside the chapter/reference part that contains it
+  function locate(fullPage) {
+    for (const [key, [s, n]] of Object.entries(RANGES)) if (fullPage >= s && fullPage < s + n) return { key, page: fullPage - s + 1, pages: n };
+    return null;
+  }
+
+  window.OCPdf = { locate, getDoc, renderCrop, renderPage, pageCount, pageSize, chKey: ch => 'C-' + String(ch).padStart(2, '0') };
 })();

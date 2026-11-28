@@ -2,7 +2,7 @@
    The block between the BUILD markers is rewritten by `node tools/build-sw.mjs`.
    Run that before you push changes so devices pick up the new version. */
 // BUILD-START
-const VERSION = '2026-11-28-38fd0f2037';
+const VERSION = '2026-11-28-1c29edf654';
 const FILES = [
  "./",
  "Biochemistry App/app/app.js",
@@ -40,6 +40,7 @@ const FILES = [
  "Organic Chemistry Learning App/app/data/content/part2.js",
  "Organic Chemistry Learning App/app/data/content/part3.js",
  "Organic Chemistry Learning App/app/data/content/part4.js",
+ "Organic Chemistry Learning App/app/data/figures.js",
  "Organic Chemistry Learning App/app/data/index.js",
  "Organic Chemistry Learning App/app/js/app.js",
  "Organic Chemistry Learning App/app/js/pdf.js",
@@ -61,6 +62,7 @@ const FILES = [
  "Quantum Mechanics App/app/data/ch12.js",
  "Quantum Mechanics App/app/data/chA.js",
  "Quantum Mechanics App/app/data/chapters.js",
+ "Quantum Mechanics App/app/data/equations.js",
  "Quantum Mechanics App/app/data/index.js",
  "Quantum Mechanics App/app/index.html",
  "Quantum Mechanics App/app/tools.js",
