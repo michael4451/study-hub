@@ -1,10 +1,27 @@
-// Offline PDF access: book PDFs are packed as base64 <script> files (app/book/*.js),
-// decoded on demand and rendered with pdf.js on the main thread (works from file://).
+// Offline PDF access.
+// On iPad / the web: the whole Bruice book is ONE PDF the user picks once ("Paula Yurkanis Bruice -
+// Organic chemistry-Pearson (2017).pdf"). It is stored on the device by Study Hub (shared/books.js)
+// and each "file" the app asks for (C-01 … C-28, answers, appendices …) is a page range inside it.
+// The ranges were checked page by page: same text and same page boxes as the old split files,
+// so all problem positions in data/index.js still line up.
+// Fallbacks (desktop): per-file PDFs saved earlier, or packed base64 <script> files in app/book/.
 (function () {
   const lib = window.pdfjsLib;
   const docs = new Map();      // key -> Promise<PDFDocumentProxy>
   const order = [];            // LRU of keys
   const MAX_DOCS = 5;
+
+  // key -> [first page in the full book, number of pages]
+  const RANGES = {
+    'C-01': [39, 48], 'C-02': [87, 38], 'C-03': [125, 53], 'C-04': [180, 47], 'C-05': [227, 45], 'C-06': [272, 53],
+    'C-07': [325, 30], 'C-08': [355, 72], 'C-09': [428, 67], 'C-10': [495, 50], 'C-11': [545, 24], 'C-12': [569, 34],
+    'C-13': [604, 53], 'C-14': [657, 65], 'C-15': [723, 53], 'C-16': [776, 62], 'C-17': [838, 66], 'C-18': [905, 56],
+    'C-19': [961, 25], 'C-20': [987, 36], 'C-21': [1023, 44], 'C-22': [1067, 33], 'C-23': [1100, 36], 'C-24': [1136, 28],
+    'C-25': [1164, 28], 'C-26': [1192, 26], 'C-27': [1219, 30], 'C-28': [1249, 29],
+    ANS: [1298, 10], APP: [1278, 20], FG: [1339, 2], PT: [1338, 1], MM: [179, 1],
+  };
+  const FULL_PAGES = 1340;
+  const FULL_NAME = 'Paula Yurkanis Bruice - Organic chemistry-Pearson (2017).pdf';
 
   function loadScript(key) {
     return new Promise((resolve, reject) => {
@@ -25,19 +42,29 @@
     return out;
   }
 
-  // ---- Book PDFs picked by the user (used on iPad / web, where app/book/ isn't shipped).
-  // Stored in IndexedDB so they're picked once per device.
-  const KEY_NAMES = { ANS: 'OC_Answers.pdf', APP: 'OC_Appendices.pdf', FG: 'OC_FunctionalGroups.pdf', PT: 'OC_Table.pdf', MM: 'Molecular Models Tutorial.pdf' };
-  function fileKey(name) {
-    const n = name.toLowerCase();
-    const m = n.match(/^c-(\d\d)/); if (m) return 'C-' + m[1];
-    if (n.includes('answers')) return 'ANS';
-    if (n.includes('appendices')) return 'APP';
-    if (n.includes('functionalgroups')) return 'FG';
-    if (n.startsWith('oc_table')) return 'PT';
-    if (n.includes('molecular models')) return 'MM';
-    return null;
+  // ---- the full book, stored on this device by Study Hub
+  const SB = () => window.StudyBooks;
+  const fullBook = () => SB() && SB().byId('ochem');
+  let fullP = null;
+  function fullDoc() {
+    if (!fullP) {
+      fullP = (async () => {
+        if (!fullBook()) return null;
+        const d = await SB().openPdf(fullBook(), lib);
+        if (d && d.numPages !== FULL_PAGES) console.warn(`Book has ${d.numPages} pages, expected ${FULL_PAGES}. Is it the right edition?`);
+        return d;
+      })().catch(e => { console.warn(e); return null; });
+      fullP.then(d => { if (!d) fullP = null; });   // try again after the user picks it
+    }
+    return fullP;
   }
+  function slice(full, key) {
+    const r = RANGES[key];
+    if (!r) throw new Error('Unknown book part ' + key);
+    return { numPages: r[1], getPage: n => full.getPage(r[0] + n - 1), destroy() { } };
+  }
+
+  // ---- per-file PDFs saved by an older version of the app (still honoured)
   let dbp = null;
   function db() {
     return dbp || (dbp = new Promise((res, rej) => {
@@ -47,84 +74,72 @@
     }));
   }
   async function idbGet(key) {
-    try { const d = await db(); return await new Promise(r => { const q = d.transaction('pdf').objectStore('pdf').get(key); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; }
-  }
-  async function idbPut(key, buf) {
-    const d = await db();
-    await new Promise((res, rej) => { const t = d.transaction('pdf', 'readwrite'); t.objectStore('pdf').put(buf, key); t.oncomplete = res; t.onerror = () => rej(t.error); });
-  }
-  async function storedKeys() {
-    try { const d = await db(); return await new Promise(r => { const q = d.transaction('pdf').objectStore('pdf').getAllKeys(); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); }); } catch (e) { return []; }
+    const look = (async () => {
+      try { const d = await db(); return await new Promise(r => { const q = d.transaction('pdf').objectStore('pdf').get(key); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; }
+    })();
+    // never let an old/locked database stall the app
+    return Promise.race([look, new Promise(r => setTimeout(() => r(null), 1500))]);
   }
 
-  // Waiting loads: key -> [{resolve, reject}]
-  const waiting = new Map();
+  // ---- ask for the book once
+  let waiting = [];
   let overlay = null;
-  function needFile(key) {
-    return new Promise((resolve, reject) => {
-      if (!waiting.has(key)) waiting.set(key, []);
-      waiting.get(key).push({ resolve, reject });
-      showPicker();
-    });
+  function needBook() {
+    return new Promise((resolve, reject) => { waiting.push({ resolve, reject }); showPicker(); });
   }
   function showPicker() {
-    if (overlay) { updatePicker(); return; }
+    if (overlay) return;
     overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif';
     overlay.innerHTML = `<div style="background:#fff;color:#1b1b1b;max-width:460px;width:100%;border-radius:14px;padding:22px 22px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
       <h3 style="margin:0 0 8px;font-size:19px">Load the book onto this device</h3>
-      <p style="margin:0 0 10px;line-height:1.45;font-size:15px;color:#444">The book PDFs aren't stored on this device yet. Tap <b>Choose PDFs</b>, open your <b>Book</b> folder (for example in OneDrive), select <b>all</b> the PDFs, and tap <b>Open</b>. You only need to do this once.</p>
+      <p style="margin:0 0 10px;line-height:1.45;font-size:15px;color:#444">The book isn't stored on this device yet. Tap <b>Choose PDF</b> and pick <b>${FULL_NAME}</b> (for example from iCloud Drive or OneDrive). You only need to do this once; it is never uploaded.</p>
       <p data-st style="margin:0 0 14px;font-size:13px;color:#0f7a6c"></p>
-      <input type="file" accept="application/pdf,.pdf" multiple style="display:none">
+      <input type="file" accept="application/pdf,.pdf" style="display:none">
       <div style="display:flex;gap:10px;justify-content:flex-end">
         <button data-x style="padding:9px 14px;border-radius:9px;border:1px solid #ccc;background:#fff;font-size:15px">Not now</button>
-        <button data-go style="padding:9px 16px;border-radius:9px;border:0;background:#0f7a6c;color:#fff;font-size:15px;font-weight:600">Choose PDFs…</button>
+        <button data-go style="padding:9px 16px;border-radius:9px;border:0;background:#0f7a6c;color:#fff;font-size:15px;font-weight:600">Choose PDF…</button>
       </div></div>`;
     document.body.appendChild(overlay);
     const input = overlay.querySelector('input');
-    overlay.querySelector('[data-go]').onclick = () => input.click();
-    overlay.querySelector('[data-x]').onclick = () => closePicker(new Error('The book file is not on this device yet.'));
-    input.onchange = () => addFiles([...input.files]).finally(() => { input.value = ''; });
-    updatePicker();
-  }
-  async function updatePicker(msg) {
-    if (!overlay) return;
-    const have = new Set(await storedKeys());
-    const need = [...waiting.keys()].filter(k => !have.has(k));
     const st = overlay.querySelector('[data-st]');
-    st.textContent = msg || (have.size ? `${have.size} of 33 book files saved on this device.` : '') + (need.length ? ` Needed now: ${need.map(k => KEY_NAMES[k] || k).join(', ')}.` : '');
+    overlay.querySelector('[data-go]').onclick = () => input.click();
+    overlay.querySelector('[data-x]').onclick = () => closePicker(new Error('The book is not on this device yet.'));
+    input.onchange = async () => {
+      const f = input.files[0]; input.value = ''; if (!f) return;
+      if (!SB()) { st.textContent = 'Open the app from Study Hub to load the book.'; return; }
+      try {
+        await SB().addFiles(fullBook(), [f], m => st.textContent = m);
+        fullP = null;
+        const d = await fullDoc();
+        if (!d) throw new Error('That file could not be opened as a PDF.');
+        if (d.numPages !== FULL_PAGES) st.textContent = `Note: this PDF has ${d.numPages} pages (expected ${FULL_PAGES}); pages may not line up.`;
+        const w = waiting; waiting = []; w.forEach(x => x.resolve());
+        closePicker();
+      } catch (e) { st.textContent = 'Could not save: ' + e.message; }
+    };
   }
   function closePicker(err) {
     if (overlay) { overlay.remove(); overlay = null; }
-    if (err) { for (const list of waiting.values()) list.forEach(w => w.reject(err)); waiting.clear(); }
-  }
-  async function addFiles(files) {
-    let saved = 0;
-    for (const f of files) {
-      const key = fileKey(f.name); if (!key) continue;
-      await updatePicker(`Saving ${f.name}…`);
-      try { await idbPut(key, await f.arrayBuffer()); saved++; } catch (e) { await updatePicker('Could not save ' + f.name + ' — is the device out of storage?'); return; }
-    }
-    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
-    for (const [key, list] of [...waiting]) {
-      const buf = await idbGet(key);
-      if (buf) { list.forEach(w => w.resolve(buf)); waiting.delete(key); }
-    }
-    if (!waiting.size) closePicker();
-    else updatePicker(saved ? `Saved ${saved} file(s), but some needed ones are still missing.` : 'Those don’t look like the book PDFs. Pick the files from the Book folder.');
+    if (err) { const w = waiting; waiting = []; w.forEach(x => x.reject(err)); }
   }
 
-  async function getBytes(key) {
+  async function loadDoc(key) {
+    const open = data => lib.getDocument({ data, verbosity: 0, isEvalSupported: false }).promise;
+    let full = await fullDoc();
+    if (full) return slice(full, key);
     const saved = await idbGet(key);
-    if (saved) return new Uint8Array(saved);
+    if (saved) return open(new Uint8Array(saved));
     try {
       await loadScript(key);                     // desktop: packed app/book/*.js
       const data = b64ToBytes(window.OCPDF[key]);
-      delete window.OCPDF[key];                  // free the string; pdf.js keeps the bytes
-      return data;
-    } catch (e) {
-      return new Uint8Array(await needFile(key)); // web/iPad: ask for the PDFs once
-    }
+      delete window.OCPDF[key];
+      return open(data);
+    } catch (e) { }
+    await needBook();                            // web/iPad: ask for the book once
+    full = await fullDoc();
+    if (!full) throw new Error('The book could not be opened.');
+    return slice(full, key);
   }
 
   function getDoc(key) {
@@ -132,14 +147,14 @@
       const i = order.indexOf(key); if (i >= 0) order.splice(i, 1); order.push(key);
       return docs.get(key);
     }
-    const p = getBytes(key).then(data => lib.getDocument({ data, verbosity: 0, isEvalSupported: false }).promise);
+    const p = loadDoc(key);
     docs.set(key, p); order.push(key);
     while (order.length > MAX_DOCS) {
       const old = order.shift();
       const op = docs.get(old); docs.delete(old);
       op && op.then(d => d.destroy()).catch(() => {});
     }
-    p.catch(() => { docs.delete(key); });
+    p.catch(() => { docs.delete(key); const i = order.indexOf(key); if (i >= 0) order.splice(i, 1); });
     return p;
   }
 

@@ -4,7 +4,7 @@ One home screen for all the study apps. It works offline, keeps progress on the 
 
 | App | Folder | Book it needs |
 |---|---|---|
-| OChem Studio | `Organic Chemistry Learning App/` | every PDF in its `Book/` folder (33 files) |
+| OChem Studio | `Organic Chemistry Learning App/` | `Paula Yurkanis Bruice - Organic chemistry-Pearson (2017).pdf` (the whole book, one file) |
 | לומדים ביוכימיה | `Biochemistry App/` | `ביוכימיה א.pdf`, `ביוכימיה ב.pdf` |
 | Quantum Workbench | `Quantum Mechanics App/` | `Introduction to Quantum Mechanics.pdf` |
 | Orbital Lab | `Chemistry Helpful App/` | none |

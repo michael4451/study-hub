@@ -4,32 +4,15 @@
 
    Each app keeps the storage format it already used, so the apps' own
    "choose PDF" prompts keep working too:
-     - OChem Studio:      DB "ochem-books",   store "pdf",   ArrayBuffer per chapter file
      - Quantum Workbench: DB "qm-workbench",  store "files", key "book", ArrayBuffer
-     - Biochem / others:  DB "studyhub-books", store "files", Blob (large books are read in
+     - OChem / Biochem / others:  DB "studyhub-books", store "files", Blob (large books are read in
                           slices, so an 800 MB book never has to fit in memory)            */
 (function () {
   'use strict';
 
-  const OCHEM_NAMES = { ANS: 'OC_Answers.pdf', APP: 'OC_Appendices.pdf', FG: 'OC_FunctionalGroups.pdf', PT: 'OC_Table.pdf', MM: 'Molecular Models Tutorial.pdf' };
-  const OCHEM_KEYS = [];
-  for (let i = 1; i <= 28; i++) OCHEM_KEYS.push('C-' + String(i).padStart(2, '0'));
-  OCHEM_KEYS.push('ANS', 'APP', 'FG', 'PT', 'MM');
-  function ochemKey(name) {
-    const n = name.toLowerCase();
-    const m = n.match(/^c-(\d\d)/); if (m) return 'C-' + m[1];
-    if (n.includes('answers')) return 'ANS';
-    if (n.includes('appendices')) return 'APP';
-    if (n.includes('functionalgroups')) return 'FG';
-    if (n.startsWith('oc_table')) return 'PT';
-    if (n.includes('molecular models')) return 'MM';
-    return null;
-  }
-
   const BOOKS = [
-    { id: 'ochem', app: 'ochem', title: 'Organic Chemistry (Bruice) – chapter files', multi: true,
-      db: 'ochem-books', store: 'pdf', format: 'buffer', keys: OCHEM_KEYS, keyFor: ochemKey,
-      hint: 'Open the “Book” folder from the Organic Chemistry app and select ALL the PDFs in it (C-01 … C-28, OC_Answers, OC_Appendices, OC_FunctionalGroups, OC_Table, Molecular Models Tutorial).' },
+    { id: 'ochem', app: 'ochem', title: 'Organic Chemistry (Bruice, 8th ed.)', file: 'Paula Yurkanis Bruice - Organic chemistry-Pearson (2017).pdf',
+      db: 'studyhub-books', store: 'files', key: 'ochem-full', format: 'blob', viewer: true },
     { id: 'qm', app: 'qm', title: 'Introduction to Quantum Mechanics', file: 'Introduction to Quantum Mechanics.pdf',
       db: 'qm-workbench', store: 'files', key: 'book', format: 'buffer' },
     { id: 'bioc-a', app: 'bioc', title: 'Biochemistry vol. 1 – ⁨ביוכימיה א⁩', file: 'ביוכימיה א.pdf',
@@ -124,5 +107,5 @@
     } catch (err) { return null; }
   }
 
-  window.StudyBooks = { BOOKS, byId: id => BOOKS.find(b => b.id === id), status, addFiles, remove, openPdf, storageInfo, OCHEM_NAMES };
+  window.StudyBooks = { BOOKS, byId: id => BOOKS.find(b => b.id === id), status, addFiles, remove, openPdf, storageInfo };
 })();
