@@ -911,7 +911,7 @@
 
   // ------------------------------------------------------------------ FIGURES & TABLES
   // OC_FIGS rows: [kind F|T, chapter, number ("4.2a" style suffix allowed), full-book PDF page, caption y, caption]
-  const FIGS = (window.OC_FIGS || []).map(([k, ch, n, p, x, y, cap]) => ({ k, ch, n: String(n), p, x, y, cap, id: k + ch + '.' + n, label: (k === 'F' ? 'Figure ' : 'Table ') + ch + '.' + n }));
+  const FIGS = (window.OC_FIGS || []).map(([k, ch, n, p, x, y, cap, box, masks]) => ({ k, ch, n: String(n), p, x, y, cap, box, masks: masks || [], id: k + ch + '.' + n, label: (k === 'F' ? 'Figure ' : 'Table ') + ch + '.' + n }));
   const figPrefs = () => Object.assign({ kind: 'all', ch: 0, q: '' }, JSON.parse(sessionStorage.getItem('oc.figs') || '{}'));
   const setFigPrefs = o => sessionStorage.setItem('oc.figs', JSON.stringify(Object.assign(figPrefs(), o)));
   function parseFigQuery(q) {
@@ -976,27 +976,91 @@
     const f = FIGS[i], prev = FIGS[i - 1], next = FIGS[i + 1];
     const loc = OCPdf.locate(f.p);
     if (!loc) { main.append(H('div', { class: 'empty' }, 'That page is not in the book index.')); return; }
-    const marks = { [loc.page]: [[f.x || 0, f.y]] };
-    const v = pageViewer(main, loc.key, loc.pages, {
-      title: f.label, marks, keepTop: true,
-      back: H('a', { class: 'btn sm ghost', href: '#/figures' }, '← All figures'),
-    });
-    const head = H('div', { class: 'card', style: { margin: '0 0 12px', padding: '12px 16px' } },
-      H('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
-        H('div', {}, H('b', { style: { color: f.k === 'T' ? 'var(--amber)' : 'var(--accent)' } }, f.label), H('span', { class: 'muted', style: { fontSize: '13px' } }, ` · Chapter ${f.ch} · book p. ${f.p - 1}`)),
-        H('span', { class: 'row', style: { gap: '6px' } },
-          prev ? H('a', { class: 'btn sm', href: '#/figures/' + encodeURIComponent(prev.id) }, '‹ ' + prev.label.replace('Figure', 'Fig.')) : null,
-          next ? H('a', { class: 'btn sm', href: '#/figures/' + encodeURIComponent(next.id) }, next.label.replace('Figure', 'Fig.') + ' ›') : null,
-          H('a', { class: 'btn sm ghost', href: `#/read/${f.ch}/${loc.key === OCPdf.chKey(f.ch) ? loc.page : 1}` }, 'Read chapter here'))),
-      f.cap ? H('div', { style: { marginTop: '6px', fontSize: '14px', color: 'var(--ink2)' } }, f.cap) : null);
-    main.append(H('div', { class: 'narrow', style: { maxWidth: 'none' } }, v.bar, head, v.pagesBox));
-    setTimeout(() => v.goto(loc.page), 0);
-    const prevKey = keyHandler;
-    keyHandler = e => {
-      if (e.key === '[' && prev) location.hash = '#/figures/' + encodeURIComponent(prev.id);
-      else if (e.key === ']' && next) location.hash = '#/figures/' + encodeURIComponent(next.id);
-      else prevKey && prevKey(e);
+    const fullPage = sessionStorage.getItem('oc.figPage') === '1';
+    const go = x => { location.hash = '#/figures/' + encodeURIComponent(x.id); };
+    const head = H('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '0 0 12px' } },
+      H('div', { class: 'row', style: { gap: '10px', alignItems: 'baseline', flexWrap: 'wrap' } },
+        H('a', { class: 'btn sm ghost', href: '#/figures' }, '← All figures'),
+        H('b', { style: { fontSize: '18px', color: f.k === 'T' ? 'var(--amber)' : 'var(--accent)' } }, f.label),
+        H('span', { class: 'muted', style: { fontSize: '13px' } }, `Chapter ${f.ch} · book p. ${f.p - 1}`)),
+      H('span', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+        prev ? H('button', { class: 'btn sm', title: 'Previous ([)', onclick: () => go(prev) }, '‹ ' + prev.label.replace('Figure', 'Fig.')) : null,
+        next ? H('button', { class: 'btn sm', title: 'Next (])', onclick: () => go(next) }, next.label.replace('Figure', 'Fig.') + ' ›') : null,
+        H('button', { class: 'btn sm' + (fullPage ? ' primary' : ''), onclick: () => { sessionStorage.setItem('oc.figPage', fullPage ? '0' : '1'); route(); } }, fullPage ? 'Just the figure' : 'Show on the page'),
+        H('a', { class: 'btn sm ghost', href: `#/read/${f.ch}/${loc.key === OCPdf.chKey(f.ch) ? loc.page : 1}` }, 'Read chapter here')));
+    const keys = e => {
+      if ((e.key === '[' || (!fullPage && e.key === 'ArrowLeft')) && prev) go(prev);
+      else if ((e.key === ']' || (!fullPage && e.key === 'ArrowRight')) && next) go(next);
+      else return false;
+      return true;
     };
+
+    if (fullPage) {
+      // the whole page, with the caption highlighted
+      const v = pageViewer(main, loc.key, loc.pages, { title: f.label, marks: { [loc.page]: [[f.x || 0, f.y]] }, keepTop: true });
+      main.append(H('div', { class: 'narrow', style: { maxWidth: 'none' } }, head, v.bar, v.pagesBox));
+      setTimeout(() => v.goto(loc.page), 0);
+      const pk = keyHandler; keyHandler = e => { if (!keys(e)) pk && pk(e); };
+      return;
+    }
+
+    // just the figure: crop to the figure + its caption, trim blank edges, fit it on screen
+    const stage = H('div', { class: 'card', style: { padding: '14px', background: '#fff', display: 'flex', justifyContent: 'center', overflow: 'auto' } }, H('div', { class: 'empty' }, 'Loading…'));
+    const capBox = null;   // the printed caption is part of the crop
+    main.append(H('div', { class: 'narrow', style: { maxWidth: 'none' } }, head, stage, capBox));
+    let zoomF = 1;
+    async function draw() {
+      try {
+        const b = f.box || [60, f.y - 200, 680, f.y + 60];
+        const availW = Math.max(280, stage.clientWidth - 28);
+        const availH = Math.max(260, window.innerHeight - stage.getBoundingClientRect().top - 40 - (capBox ? 50 : 0));
+        // render generously, then trim and scale to fit
+        const src = await OCPdf.renderCrop(loc.key, [loc.page, b[0], b[1], b[2], b[3]], Math.min(2400, availW * 3) / Math.min(window.devicePixelRatio || 1, 2.5));
+        // white out stray body-text lines that sit inside the box (e.g. beside a long caption)
+        const k = src.width / (b[2] - b[0]), sctx = src.getContext('2d');
+        sctx.fillStyle = '#fff';
+        for (const m of f.masks) sctx.fillRect((m[0] - b[0]) * k, (m[1] - b[1]) * k, (m[2] - m[0]) * k, (m[3] - m[1]) * k);
+        const t = trimCanvas(src);
+        const fit = Math.min(availW / t.width, availH / t.height) * zoomF;
+        const out = H('canvas'); out.width = t.width; out.height = t.height;
+        out.getContext('2d').drawImage(src, t.x, t.y, t.width, t.height, 0, 0, t.width, t.height);
+        out.style.width = (t.width * fit) + 'px'; out.style.maxWidth = 'none'; out.style.filter = 'var(--page-filter)';
+        src.width = src.height = 0;
+        stage.innerHTML = ''; stage.append(out);
+      } catch (e) { stage.innerHTML = ''; stage.append(H('div', { class: 'empty' }, 'Could not show this figure: ' + e.message)); }
+    }
+    draw();
+    let rt = 0; const onResize = () => { clearTimeout(rt); rt = setTimeout(draw, 200); };
+    window.addEventListener('resize', onResize);
+    cleanup = () => window.removeEventListener('resize', onResize);
+    keyHandler = e => {
+      if (keys(e)) return;
+      if (e.key === '+' || e.key === '=') { zoomF *= 1.2; draw(); } else if (e.key === '-') { zoomF /= 1.2; draw(); }
+    };
+    // swipe between figures
+    let sx = null, sy = 0;
+    stage.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
+    stage.addEventListener('touchend', e => {
+      if (sx === null || (window.visualViewport && window.visualViewport.scale > 1.05)) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const x = dx < 0 ? next : prev; if (x) go(x); }
+    }, { passive: true });
+  }
+
+  // bounding box of the non-white pixels of a canvas, with a small margin
+  function trimCanvas(cv) {
+    const w = cv.width, h = cv.height;
+    const d = cv.getContext('2d').getImageData(0, 0, w, h).data;
+    const ink = i => d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y += 1) {
+      const row = y * w * 4;
+      for (let x = 0; x < w; x += 2) if (ink(row + x * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+    }
+    if (x1 < 0) return { x: 0, y: 0, width: w, height: h };
+    const m = Math.round(Math.min(w, h) * 0.02) + 6;
+    x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+    return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
   }
 
   // ------------------------------------------------------------------ PROGRESS
