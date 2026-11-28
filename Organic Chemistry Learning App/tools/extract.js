@@ -247,7 +247,8 @@ for (let i = 0; i < marks.length; i++) {
   }
   let rects = [];
   if (nx && nx.p === m.p && nx.col === m.col) {
-    let y1 = nx.y - (nx.h || 8) - 2;
+    // a chapter heading mark has no .y; stop just above its text instead
+    let y1 = nx.type === 'ch' ? nx.t[1] - nx.t[3] - 3 : nx.y - (nx.h || 8) - 2;
     if (y1 < m.y + 2) y1 = m.y + 3; // same line
     rects.push([m.p, cx0, y0, cx1, y1]);
   } else {
