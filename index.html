@@ -149,7 +149,7 @@
       stat: () => { const s = ls('ochem-studio.v1'); const n = s && s.srs ? Object.keys(s.srs).length : 0; return n ? n + ' items practised' : ''; } },
     { id: 'bioc', name: 'לומדים ביוכימיה', what: 'Biochemistry · Lehninger', icon: '🧬', c: '#d6336c', rtl: true,
       href: 'Biochemistry App/index.html', books: ['bioc-a', 'bioc-b'],
-      desc: 'Chapter summaries, flashcards with daily review, practice exams and search, linked to the book pages.',
+      desc: 'Chapter summaries, flashcards with daily review, practice exams, search, and every figure and table by number.',
       stat: () => { const s = ls('bioc-study-v1'); const n = s && s.cards ? Object.keys(s.cards).length : 0; return n ? n + ' cards studied' : ''; } },
     { id: 'qm', name: 'Quantum Workbench', what: 'Quantum Mechanics · Griffiths', icon: 'ψ', c: '#7048e8',
       href: 'Quantum Mechanics App/app/index.html', books: ['qm'],

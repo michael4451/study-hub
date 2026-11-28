@@ -109,7 +109,7 @@
   let keyHandler = null;
   document.addEventListener('keydown', e => { if (keyHandler && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.tagName !== 'INPUT') keyHandler(e); });
   function route() {
-    keyHandler = null;
+    keyHandler = null; window.onresize = null;
     const hash = location.hash.replace(/^#\/?/, '');
     const [path, qs] = hash.split('?');
     const parts = path.split('/').filter(Boolean);
@@ -121,10 +121,153 @@
     if (parts[0] === 'review') return reviewView();
     if (parts[0] === 'exam') return examSetup();
     if (parts[0] === 'search') return searchView(params.get('q') || '');
+    if (parts[0] === 'figures') return parts[1] ? figureView(parts[1], decodeURIComponent(parts[2] || '')) : figuresView(params);
     notFound();
   }
   window.addEventListener('hashchange', route);
   function notFound() { h('<div class="empty">הדף לא נמצא. <a href="#/">חזרה לדף הבית</a></div>'); }
+
+  /* ---------- figures & tables (cropped straight from the book on this device) ---------- */
+  // BIO_FIGS rows: [volume a|b, kind F|T, chapter, number, PDF page, caption, crop box [x0,y0,x1,y1] in pt from the page top]
+  const FIGS = (window.BIO_FIGS || []).map(([vol, k, chn, n, p, cap, box]) => ({ vol, k, ch: chn, n: String(n), p, cap, box, id: k + chn + '.' + n, label: (k === 'F' ? 'איור ' : 'טבלה ') + chn + '.' + n }));
+  const BOOK_ID = { a: 'bioc-a', b: 'bioc-b' };
+  // the book's font shows final letters (ם ן ך ף ץ) as regular ones, so compare without the difference
+  const fold = s => String(s).toLowerCase().replace(/[ךםןףץ]/g, c => ({ 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }[c]));
+  const bookDocs = {};
+  function bookDoc(vol) {
+    if (!bookDocs[vol]) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '../Organic Chemistry Learning App/app/vendor/pdf.worker.min.js';
+      bookDocs[vol] = StudyBooks.openPdf(StudyBooks.byId(BOOK_ID[vol]), pdfjsLib).then(d => { if (!d) { delete bookDocs[vol]; throw new Error('need-book'); } return d; }, e => { delete bookDocs[vol]; throw e; });
+    }
+    return bookDocs[vol];
+  }
+  function figPrefs() { try { return Object.assign({ kind: 'all', ch: 0, q: '' }, JSON.parse(sessionStorage.getItem('bioc-figs') || '{}')); } catch (e) { return { kind: 'all', ch: 0, q: '' }; } }
+  function setFigPrefs(o) { try { sessionStorage.setItem('bioc-figs', JSON.stringify(Object.assign(figPrefs(), o))); } catch (e) { } }
+  function parseFigNum(q) {
+    const m = fold(q).trim().match(/^(איור|טבלה|fig\w*|tab\w*)?\s*(\d+)\.(\d+[א-ת]?)$/);
+    if (!m) return null;
+    const kind = m[1] ? (/^(טבלה|tab)/.test(m[1]) ? 'T' : 'F') : null;
+    return FIGS.filter(f => f.ch === +m[2] && f.n === m[3] && (!kind || f.k === kind));
+  }
+
+  function figuresView() {
+    const pr = figPrefs();
+    const nF = FIGS.filter(f => f.k === 'F').length, nT = FIGS.filter(f => f.k === 'T').length;
+    h(`<h1>איורים וטבלאות</h1>
+      <p class="muted">כל ${nF} האיורים ו־${nT} הטבלאות בשני הכרכים, לפי המספר שלהם בספר. הקלידו מספר (למשל 4.21 או "טבלה 3.2") או מילים מהכיתוב.</p>
+      <input class="search-box" id="fq" placeholder="מספר איור או טבלה, או מילה מהכיתוב…" value="${esc(pr.q)}" autocomplete="off">
+      <div class="row" style="margin:12px 0;gap:6px;flex-wrap:wrap" id="fkind">
+        ${[['all', 'הכול'], ['F', 'איורים'], ['T', 'טבלאות']].map(([k, l]) => `<button class="btn${pr.kind === k ? ' primary' : ''}" data-k="${k}" style="padding:5px 12px">${l}</button>`).join('')}
+      </div>
+      <div class="row" style="gap:5px;flex-wrap:wrap" id="fch">
+        <button class="chip${!pr.ch ? ' vol' : ''}" data-c="0" style="cursor:pointer">כל הפרקים</button>
+        ${CHAPTERS.map(c => `<button class="chip${pr.ch === c.n ? ' vol' : ''}" data-c="${c.n}" title="${esc(c.title)}" style="cursor:pointer">${c.n}</button>`).join('')}
+      </div>
+      <div id="flist" style="margin-top:14px"></div>`);
+    const input = document.getElementById('fq'), list = document.getElementById('flist');
+    document.querySelectorAll('#fkind [data-k]').forEach(b => b.onclick = () => { setFigPrefs({ kind: b.dataset.k }); figuresView(); });
+    document.querySelectorAll('#fch [data-c]').forEach(b => b.onclick = () => { setFigPrefs({ ch: +b.dataset.c }); figuresView(); });
+    function draw() {
+      const q = input.value.trim(); setFigPrefs({ q });
+      let rows = q ? parseFigNum(q) : null;
+      if (!rows) {
+        const words = fold(q).split(/\s+/).filter(Boolean);
+        rows = FIGS.filter(f => (pr.kind === 'all' || f.k === pr.kind) && (!pr.ch || f.ch === pr.ch) && words.every(w => fold(f.label + ' ' + f.cap).includes(w)));
+      }
+      if (!rows.length) { list.innerHTML = '<div class="empty">לא נמצא דבר.</div>'; return; }
+      let html = '', last = 0;
+      for (const f of rows) {
+        if (f.ch !== last) {
+          if (last) html += '</div>';
+          last = f.ch; const c = ch(f.ch);
+          html += `<h2 style="margin-top:22px">פרק ${f.ch}${c ? ' · ' + esc(c.title) : ''} <span class="chip vol">כרך ${f.vol === 'a' ? 'א' : 'ב'}</span></h2><div class="grid cols">`;
+        }
+        html += `<a class="card chcard" href="#/figures/${f.vol}/${encodeURIComponent(f.id)}" style="display:block">
+          <b style="color:${f.k === 'T' ? 'var(--warn,#c77700)' : 'var(--accent)'}">${f.label}</b>
+          <div class="muted" style="font-size:.88rem;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(f.cap || '')}</div>
+          <div class="muted" style="font-size:.8rem;margin-top:4px">עמ׳ PDF ${f.p}</div></a>`;
+      }
+      list.innerHTML = html + '</div>';
+    }
+    let t = 0;
+    input.oninput = () => { clearTimeout(t); t = setTimeout(draw, 150); };
+    input.onkeydown = e => { if (e.key === 'Enter') { const hits = parseFigNum(input.value); if (hits && hits.length === 1) location.hash = '#/figures/' + hits[0].vol + '/' + encodeURIComponent(hits[0].id); } };
+    draw();
+  }
+
+  function figureView(vol, id) {
+    const i = FIGS.findIndex(f => f.vol === vol && f.id === id);
+    if (i < 0) return figuresView();
+    const f = FIGS[i], prev = FIGS[i - 1], next = FIGS[i + 1];
+    const link = x => '#/figures/' + x.vol + '/' + encodeURIComponent(x.id);
+    const c = ch(f.ch);
+    h(`<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+        <div class="row" style="gap:10px;align-items:baseline;flex-wrap:wrap">
+          <a href="#/figures">→ כל האיורים</a>
+          <h1 style="margin:0;font-size:1.5rem;color:${f.k === 'T' ? 'var(--warn,#c77700)' : 'var(--accent)'}">${f.label}</h1>
+          <span class="muted">פרק ${f.ch}${c ? ' · ' + esc(c.title) : ''} · כרך ${vol === 'a' ? 'א' : 'ב'} · עמ׳ PDF ${f.p}</span>
+        </div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          ${prev ? `<a class="btn" href="${link(prev)}" title="הקודם">‹ ${prev.label}</a>` : ''}
+          ${next ? `<a class="btn" href="${link(next)}" title="הבא">${next.label} ›</a>` : ''}
+          <a class="btn" href="../shared/viewer.html?book=${BOOK_ID[vol]}&page=${f.p}">הצגה בעמוד בספר</a>
+        </div></div>
+      <div class="card" id="fstage" style="margin-top:12px;background:#fff;display:flex;justify-content:center;padding:14px;overflow:auto"><div class="muted" style="padding:30px">טוען את האיור… (בעמודים כבדים זה עשוי לקחת כמה שניות)</div></div>`);
+    const stage = document.getElementById('fstage');
+    let zoom = 1, token = 0;
+    async function draw() {
+      const t = ++token;
+      try {
+        const doc = await bookDoc(vol);
+        const page = await doc.getPage(f.p);
+        const [x0, y0, x1, y1] = f.box;
+        const availW = Math.max(260, stage.clientWidth - 28);
+        const availH = Math.max(260, window.innerHeight - stage.getBoundingClientRect().top - 30);
+        // render generously, trim the white edges, then fit on screen
+        const S = Math.min(4, Math.min(2400, availW * Math.min(window.devicePixelRatio || 1, 2) * 1.5) / (x1 - x0));
+        const cv = document.createElement('canvas'); cv.width = Math.ceil((x1 - x0) * S); cv.height = Math.ceil((y1 - y0) * S);
+        const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: S }), transform: [1, 0, 0, 1, -x0 * S, -y0 * S] }).promise;
+        if (t !== token) return;
+        const tr = trimCanvas(cv);
+        const out = document.createElement('canvas'); out.width = tr.width; out.height = tr.height;
+        out.getContext('2d').drawImage(cv, tr.x, tr.y, tr.width, tr.height, 0, 0, tr.width, tr.height);
+        cv.width = cv.height = 0;
+        const fit = Math.min(availW / out.width, availH / out.height) * zoom;
+        out.style.width = (out.width * fit) + 'px'; out.style.maxWidth = 'none';
+        stage.innerHTML = ''; stage.appendChild(out);
+      } catch (e) {
+        if (t !== token) return;
+        stage.innerHTML = e.message === 'need-book'
+          ? `<div style="padding:24px;color:#333">הספר (כרך ${vol === 'a' ? 'א' : 'ב'}) עוד לא נמצא במכשיר הזה. טענו אותו פעם אחת דרך <a href="../shared/viewer.html?book=${BOOK_ID[vol]}&page=${f.p}">פתיחת הספר</a> או בדף הבית של Study Hub.</div>`
+          : `<div style="padding:24px;color:#333">לא ניתן להציג את האיור: ${esc(e.message)}</div>`;
+      }
+    }
+    draw();
+    let rt = 0; window.onresize = () => { clearTimeout(rt); rt = setTimeout(() => { if (document.body.contains(stage)) draw(); }, 200); };
+    keyHandler = e => {
+      if (e.key === 'ArrowLeft' && next) location.hash = link(next);        // RTL: left = forward
+      else if (e.key === 'ArrowRight' && prev) location.hash = link(prev);
+      else if (e.key === '+' || e.key === '=') { zoom *= 1.2; draw(); }
+      else if (e.key === '-') { zoom /= 1.2; draw(); }
+    };
+    let sx = null, sy = 0;
+    stage.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
+    stage.addEventListener('touchend', e => {
+      if (sx === null || (window.visualViewport && window.visualViewport.scale > 1.05)) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const x = dx > 0 ? next : prev; if (x) location.hash = link(x); }   // RTL swipe
+    }, { passive: true });
+  }
+  function trimCanvas(cv) {
+    const w = cv.width, hh = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, hh).data;
+    let x0 = w, y0 = hh, x1 = -1, y1 = -1;
+    for (let y = 0; y < hh; y++) { const r = y * w * 4; for (let x = 0; x < w; x += 2) { const i = r + x * 4; if (d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } } }
+    if (x1 < 0) return { x: 0, y: 0, width: w, height: hh };
+    const m = Math.round(Math.min(w, hh) * 0.02) + 6;
+    x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(hh - 1, y1 + m);
+    return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+  }
 
   /* ---------- home ---------- */
   function home() {
