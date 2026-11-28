@@ -120,47 +120,92 @@ function needBookHTML() {
   Otherwise pick <span class="mono">${esc(PDF_NAME)}</span> once — it's stored only in this browser.</p>
   <button class="btn primary" onclick="document.getElementById('pdfIn').click()">Choose PDF…</button></div>`;
 }
+/* Continuous view of the WHOLE book: every page has a placeholder you can scroll to,
+   and only the pages near the screen are drawn (keeps iPad memory low).
+   Returns a controller { goTo(n), current() }. onPage(n) fires as you scroll. */
 let renderToken = 0;
-async function renderPages(container, first, count, scale, findText) {
+async function renderPages(container, first, _unused, scale, findText, onPage) {
   const token = ++renderToken;
+  container.onscroll = null;
   container.innerHTML = '<div class="muted" style="padding:30px">Loading book…</div>';
   let doc;
-  try { doc = await loadPdf(); } catch (e) { container.innerHTML = e.message === 'need-file' ? needBookHTML() : `<div class="drop">${esc(e.message)}</div>`; return; }
-  if (token !== renderToken) return;
+  try { doc = await loadPdf(); } catch (e) { container.innerHTML = e.message === 'need-file' ? needBookHTML() : `<div class="drop">${esc(e.message)}</div>`; return null; }
+  if (token !== renderToken) return null;
+  const N = doc.numPages;
+  first = Math.max(1, Math.min(N, first | 0));
+  const p0 = await doc.getPage(first);
+  if (token !== renderToken) return null;
+  if (container.clientWidth < 760) scale = Math.min(scale, (container.clientWidth - 30) / p0.getViewport({ scale: 1 }).width);
+  const base = p0.getViewport({ scale });
   container.innerHTML = '';
+  const divs = [];
+  for (let n = 1; n <= N; n++) {
+    const div = document.createElement('div'); div.className = 'pg'; div.dataset.n = n;
+    div.style.cssText = `width:${base.width}px;height:${base.height}px;flex:none;background:#fff;border-radius:4px;opacity:.97`;
+    container.appendChild(div); divs.push(div);
+  }
+  const drawn = new Map();   // n -> {cv, task}
   let target = null;
-  for (let n = first; n < first + count && n <= doc.numPages; n++) {
-    const page = await doc.getPage(n);
-    if (token !== renderToken) return;
-    if (n === first && container.clientWidth < 760) {
-      const w0 = page.getViewport({ scale: 1 }).width;
-      scale = Math.min(scale, (container.clientWidth - 30) / w0);
-    }
-    const vp = page.getViewport({ scale: scale * (window.devicePixelRatio || 1) });
-    const css = page.getViewport({ scale });
-    const div = document.createElement('div'); div.className = 'pg';
-    const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
-    cv.style.width = css.width + 'px'; cv.style.height = css.height + 'px';
-    div.appendChild(cv); container.appendChild(div);
-    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-    if (findText && !target) {
-      try {
-        const tc = await page.getTextContent();
-        const items = tc.items;
+  async function draw(n) {
+    if (drawn.has(n)) return;
+    const entry = { cv: null, task: null }; drawn.set(n, entry);
+    try {
+      const page = await doc.getPage(n);
+      if (token !== renderToken || drawn.get(n) !== entry) return;
+      const css = page.getViewport({ scale });
+      const vp = page.getViewport({ scale: scale * Math.min(window.devicePixelRatio || 1, 2) });
+      const div = divs[n - 1];
+      div.style.width = css.width + 'px'; div.style.height = css.height + 'px';
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+      cv.style.width = css.width + 'px'; cv.style.height = css.height + 'px';
+      entry.cv = cv; div.prepend(cv);
+      entry.task = page.render({ canvasContext: cv.getContext('2d'), viewport: vp });
+      await entry.task.promise;
+      if (findText && n === first && !target) {
+        const items = (await page.getTextContent()).items;
+        const re = new RegExp('Problem\\s*' + findText.replace('.', '\\.') + '(?!\\d)');
         for (let i = 0; i < items.length; i++) {
           const s = items[i].str + (items[i + 1] ? items[i + 1].str : '') + (items[i + 2] ? items[i + 2].str : '');
-          const re = new RegExp('Problem\\s*' + findText.replace('.', '\\.') + '(?!\\d)');
           if (re.test(s)) {
             const y = css.height - items[i].transform[5] * scale;
             const mk = document.createElement('div'); mk.className = 'mark';
             mk.style.top = (y - 14) + 'px'; mk.style.height = '22px'; div.appendChild(mk);
-            target = { div, y }; break;
+            target = { div, y };
+            container.scrollTop = div.offsetTop + y - 60;
+            break;
           }
         }
-      } catch (e) {}
-    }
+      }
+    } catch (e) { if (!e || e.name !== 'RenderingCancelledException') console.warn(e); }
   }
-  if (target) container.scrollTop = target.div.offsetTop + target.y - 60;
+  function drop(n) {
+    const e = drawn.get(n); if (!e) return;
+    e.task && e.task.cancel();
+    if (e.cv) { e.cv.width = e.cv.height = 0; e.cv.remove(); }
+    drawn.delete(n);
+  }
+  function pageAt(y) {
+    let lo = 0, hi = N - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (divs[m].offsetTop <= y) lo = m; else hi = m - 1; }
+    return lo + 1;
+  }
+  const current = () => pageAt(container.scrollTop + container.clientHeight * 0.3);
+  let ut = 0, last = 0;
+  function update() {
+    clearTimeout(ut);
+    ut = setTimeout(() => {
+      if (token !== renderToken) return;
+      const a = pageAt(container.scrollTop - 400), b = pageAt(container.scrollTop + container.clientHeight + 400);
+      for (let n = a; n <= b; n++) draw(n);
+      for (const n of [...drawn.keys()]) if (n < a - 1 || n > b + 1) drop(n);
+      const c = current();
+      if (c !== last) { last = c; onPage && onPage(c); }
+    }, 50);
+  }
+  container.onscroll = update;
+  const goTo = n => { n = Math.max(1, Math.min(N, n)); container.scrollTop = divs[n - 1].offsetTop - 14; update(); };
+  goTo(first);
+  return { goTo, current, numPages: N };
 }
 
 /* ---------- navigation ---------- */
@@ -326,12 +371,17 @@ function viewBook(page) {
       <select id="bsec" style="max-width:320px"><option value="">Jump to section…</option>${QM.sections.map(s => `<option value="${s[2]}">${s[0].endsWith('.F') ? '' : s[0] + ' '}${esc(s[1])}</option>`).join('')}</select>
       <span class="sp"></span><button class="btn sm" id="zo">−</button><button class="btn sm" id="zi">+</button>
     </div><div class="pdfwrap" id="pw"></div></div></div>`;
-  const go = n => { bookPage = Math.max(1, n); $('#bn').value = bookPage; history.replaceState(null, '', '#/book/' + bookPage); $('#bt').textContent = 'book p. ' + (bookPage - 13); renderPages($('#pw'), bookPage, 2, bookScale); };
-  $('#bp').onclick = () => go(bookPage - 2); $('#bx').onclick = () => go(bookPage + 2);
+  let view = null;
+  const label = n => { bookPage = n; $('#bn').value = n; history.replaceState(null, '', '#/book/' + n); $('#bt').textContent = 'book p. ' + (n - 13); };
+  const open = () => renderPages($('#pw'), bookPage, 0, bookScale, null, label).then(v => { view = v; });
+  const go = n => { n = Math.max(1, n | 0); label(n); if (view) view.goTo(n); else open(); };
+  const cur = () => view ? view.current() : bookPage;
+  $('#bp').onclick = () => go(cur() - 1); $('#bx').onclick = () => go(cur() + 1);
   $('#bn').onchange = () => go(+$('#bn').value);
   $('#bsec').onchange = () => { if ($('#bsec').value) go(+$('#bsec').value); };
-  $('#zi').onclick = () => { bookScale *= 1.15; go(bookPage); }; $('#zo').onclick = () => { bookScale /= 1.15; go(bookPage); };
-  go(bookPage);
+  const zoom = f => { bookScale *= f; bookPage = cur(); view = null; open(); };
+  $('#zi').onclick = () => zoom(1.15); $('#zo').onclick = () => zoom(1 / 1.15);
+  label(bookPage); open();
 }
 
 let probScale = 1.25;
@@ -374,13 +424,15 @@ function viewProblem(id) {
         <button class="btn sm" data-go="#/tools">Open tools</button></div>
     </div></div>`;
   const pw = $('#pw');
-  let first = p.page;
-  const draw = (find) => renderPages(pw, first, 2, probScale, find ? p.id : null);
-  draw(true);
-  $('#pgUp').onclick = () => { first = Math.max(1, first - 1); draw(false); };
-  $('#pgDn').onclick = () => { first++; draw(false); };
-  $('#zi').onclick = () => { probScale *= 1.15; draw(true); };
-  $('#zo').onclick = () => { probScale /= 1.15; draw(true); };
+  let first = p.page, view = null;
+  const draw = () => renderPages(pw, first, 0, probScale, first === p.page ? p.id : null).then(v => { view = v; });
+  draw();
+  const step = d => { if (view) view.goTo(view.current() + d); };
+  $('#pgUp').onclick = () => step(-1);
+  $('#pgDn').onclick = () => step(1);
+  const zoom = f => { probScale *= f; if (view) first = view.current(); view = null; draw(); };
+  $('#zi').onclick = () => zoom(1.15);
+  $('#zo').onclick = () => zoom(1 / 1.15);
   if (prev) $('#prv').onclick = () => location.hash = '#/p/' + prev.id;
   if (next) $('#nxt').onclick = () => location.hash = '#/p/' + next.id;
   main.querySelectorAll('[data-go]').forEach(b => b.onclick = () => location.hash = b.dataset.go);
