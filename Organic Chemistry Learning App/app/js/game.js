@@ -31,6 +31,9 @@
     rush50: ['🌩️', 'Storm chaser', 'Score 50 in Reaction Rush'],
     daily: ['📅', 'Daily chemist', 'Solve a daily puzzle'],
     allstars: ['🌟', 'Star collector', 'Earn 50 stars'],
+    arrow1: ['🏹', 'Arrow pusher', 'Complete a mechanism in Arrow Pusher'],
+    arrowPerfect: ['🎯', 'Clean arrows', 'A mechanism with no wrong arrows and no hints'],
+    arrowAll: ['🧠', 'Mechanism master', 'Complete every Arrow Pusher mechanism'],
   };
   function award(key) {
     const g = G(); if (g.badges[key]) return;
@@ -180,6 +183,10 @@
           A.H('div', { class: 'gq-xpbar' }, A.H('i', { style: { width: pct + '%' } })),
           A.H('div', { class: 'muted', style: { fontSize: '12px' } }, `${g.xp.toLocaleString()} XP${rk.next ? ' · ' + (rk.next[0] - g.xp).toLocaleString() + ' to ' + rk.next[1] : ''} · ⭐ ${ts} · best streak ×${g.bestCombo}`),
           A.H('button', { class: 'btn sm ghost', style: { marginTop: '6px' }, onclick: () => { g.sound = !g.sound; save(); A.route(); } }, g.sound ? '🔊 Sound on' : '🔇 Sound off'))),
+      A.H('a', { class: 'gq-feature', href: '#/game/arrows' },
+        A.H('div', { class: 'gq-feature-i' }, '🏹'),
+        A.H('div', {}, A.H('div', { class: 'eyebrow' }, 'New · hands-on'), A.H('b', {}, 'Arrow Pusher'),
+          A.H('p', {}, 'Drag curved arrows with your finger or Pencil and watch the electrons flow: acid–base, S', A.H('sub', {}, 'N'), '2, S', A.H('sub', {}, 'N'), '1, E2, additions, acyl substitution, Grignard… The skill every orgo exam tests.'), A.H('small', {}, (() => { const s = Object.values((G().arrows || {})).reduce((a, b) => a + b, 0); return `⭐ ${s} / ${(window.OCQ_MECH || []).length * 3} stars · Play →`; })()))),
       A.H('div', { class: 'gq-modes' },
         modeCard('⚗️', 'Synthesis Forge', 'Turn a starting compound into the target, one reagent at a time. The skill that makes orgo click.', () => location.hash = '#/game/forge', `${g.forge.solved} solved`),
         modeCard('⚡', 'Reaction Rush', 'Endless products, reagents and concepts — no clock, take your time. Three lives. How far can you go?', () => location.hash = '#/game/rush', `best ${g.best.rush || 0}`),
@@ -524,6 +531,8 @@
   }
 
   /* ================================================================ entry ================================================================ */
+  // shared with Arrow Pusher (arrows.js)
+  const KIT = { G, save: () => save(), sfx: k => sfx(k), confetti: () => confetti(), addXP: n => addXP(n), award: k => award(k) };
   window.OCGame = {
     view(main, args, api) {
       A = api; clearTimers();
@@ -534,6 +543,7 @@
       if (a === 'forge') return b ? viewForge(main, ['easy', 'medium', 'hard'].includes(b) ? b : 'medium') : viewForgeMenu(main);
       if (a === 'daily') return viewDaily(main);
       if (a === 'boss') return viewBoss(main, +b);
+      if (a === 'arrows' && window.OCArrows) return window.OCArrows.view(main, args.slice(1), A, KIT);
       viewHub(main);
     },
     // for checking the map: every reaction's start and end compound exists
