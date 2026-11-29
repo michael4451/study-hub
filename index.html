@@ -25,7 +25,7 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: calc(28px + var(--sat, env(safe-area-inset-top))) calc(20px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); }
   header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
   h1 { margin: 0; font-size: 32px; letter-spacing: -.02em; }
   .sub { color: var(--mut); margin: 4px 0 0; }
@@ -83,7 +83,20 @@
 </style>
 </head>
 <body>
-<div id="sat" style="position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:1000;pointer-events:none"></div>
+<div id="sat" style="position:fixed;top:0;left:0;right:0;height:var(--sat,0px);background:var(--bg);z-index:1000;pointer-events:none"></div>
+<script>
+// status-bar height (iPadOS 26.1+ Home Screen apps may report 0 while drawing under the status bar)
+(function () {
+  function m() {
+    var p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden';
+    document.body.appendChild(p); var h = p.getBoundingClientRect().height; p.remove();
+    var sa = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (h < 1 && sa && /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) h = Math.min(screen.width, screen.height) >= 600 ? 24 : 20;
+    document.documentElement.style.setProperty('--sat', h + 'px');
+  }
+  m(); addEventListener('resize', m);
+})();
+</script>
 <div class="wrap">
   <div class="update" id="update"><span style="flex:1">A new version of Study Hub is ready.</span><button class="btn primary" id="reload">Update now</button></div>
 

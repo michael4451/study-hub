@@ -32,12 +32,26 @@
      fades/blurs whatever scrolls there. Keep the content below the status bar and paint that strip
      solid in the page's own background colour. Pages with their own safe-area header opt out with
      <html data-safe-top="own">. Sticky bars use top: var(--sat) to stay below it. */
+  // status-bar height → CSS variable --sat (iPadOS 26.1+ Home Screen apps draw under the status bar but
+  // may report a safe-area inset of 0, so fall back to the real status-bar height there)
+  function measureSat() {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden;pointer-events:none';
+    document.body.appendChild(probe); let h = probe.getBoundingClientRect().height; probe.remove();
+    const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (h < 1 && standalone && /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) h = Math.min(screen.width, screen.height) >= 600 ? 24 : 20;
+    document.documentElement.style.setProperty('--sat', h + 'px');
+  }
+  window.addEventListener('resize', () => measureSat()); window.addEventListener('orientationchange', () => setTimeout(measureSat, 300));
+  window.StudyHubSat = measureSat;
+
   function statusStrip() {
-    if (document.documentElement.dataset.safeTop === 'own' || document.getElementById('studyhub-sat')) return;
+    if (document.getElementById('studyhub-sat')) return;
+    measureSat();
+    if (document.documentElement.dataset.safeTop === 'own') return;
     const st = document.createElement('style');
-    st.textContent = `:root{--sat:env(safe-area-inset-top,0px)}
-      body{padding-top:var(--sat)!important}
-      #studyhub-sat{position:fixed;top:0;left:0;right:0;height:var(--sat);z-index:2147482000;pointer-events:none}`;
+    st.textContent = 'body{padding-top:var(--sat,0px)!important}' +
+      '#studyhub-sat{position:fixed;top:0;left:0;right:0;height:var(--sat,0px);z-index:2147482000;pointer-events:none}';
     document.head.appendChild(st);
     const strip = document.createElement('div'); strip.id = 'studyhub-sat';
     document.body.appendChild(strip);
@@ -49,8 +63,8 @@
     };
     paint();
     // follow light/dark theme switches
-    new MutationObserver(paint).observe(document.documentElement, { attributes: true });
-    new MutationObserver(paint).observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+    new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-invert'] });
+    new MutationObserver(paint).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme'] });
     try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint); } catch (e) { }
     setTimeout(paint, 500);
   }
