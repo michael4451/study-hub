@@ -13,7 +13,7 @@ b { color: #fff; }
 sub, sup { font-size: .75em; }
 
 /* header */
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 10px 18px; background: rgba(10,15,28,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.top { position: sticky; top: var(--sat, 0px); z-index: 20; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 10px 18px; background: rgb(10,15,28); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 700; font-size: 18px; display: flex; align-items: baseline; gap: 8px; }
 .brand small { font-weight: 400; color: var(--muted); font-size: 12px; }
 .logo { color: var(--accent); font-size: 22px; }
@@ -171,7 +171,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 
 /* learn */
 .learn { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; }
-.toc { position: sticky; top: 70px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+.toc { position: sticky; top: calc(70px + var(--sat, 0px)); align-self: start; display: flex; flex-direction: column; gap: 2px; }
 .toc a { color: var(--muted); text-decoration: none; padding: 5px 9px; border-radius: 7px; font-size: 13px; }
 .toc a:hover { background: var(--panel); color: var(--text); }
 .lesson { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; margin-bottom: 16px; scroll-margin-top: 70px; }

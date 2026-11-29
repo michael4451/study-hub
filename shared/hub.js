@@ -28,6 +28,34 @@
   }
   if (document.body) addButton(); else document.addEventListener('DOMContentLoaded', addButton);
 
+  /* Status-bar strip. As a Home Screen app the page runs up under the iPad's status bar, and iPadOS
+     fades/blurs whatever scrolls there. Keep the content below the status bar and paint that strip
+     solid in the page's own background colour. Pages with their own safe-area header opt out with
+     <html data-safe-top="own">. Sticky bars use top: var(--sat) to stay below it. */
+  function statusStrip() {
+    if (document.documentElement.dataset.safeTop === 'own' || document.getElementById('studyhub-sat')) return;
+    const st = document.createElement('style');
+    st.textContent = `:root{--sat:env(safe-area-inset-top,0px)}
+      body{padding-top:var(--sat)!important}
+      #studyhub-sat{position:fixed;top:0;left:0;right:0;height:var(--sat);z-index:2147482000;pointer-events:none}`;
+    document.head.appendChild(st);
+    const strip = document.createElement('div'); strip.id = 'studyhub-sat';
+    document.body.appendChild(strip);
+    const paint = () => {
+      let c = getComputedStyle(document.body).backgroundColor;
+      if (!c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)') c = getComputedStyle(document.documentElement).backgroundColor;
+      if (!c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)') c = '#111';
+      strip.style.background = c;
+    };
+    paint();
+    // follow light/dark theme switches
+    new MutationObserver(paint).observe(document.documentElement, { attributes: true });
+    new MutationObserver(paint).observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+    try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint); } catch (e) { }
+    setTimeout(paint, 500);
+  }
+  if (document.body) statusStrip(); else document.addEventListener('DOMContentLoaded', statusStrip);
+
   // Offline support: one service worker for the whole hub.
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register(new URL('sw.js', root).href, { scope: root.pathname }).catch(() => { });

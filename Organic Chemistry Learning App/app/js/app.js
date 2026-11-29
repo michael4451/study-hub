@@ -1155,7 +1155,120 @@
     main.append(wrap);
   }
 
+  // ------------------------------------------------------------------ QUICK REFERENCE DRAWER
+  // Opens over whatever you are doing (a game, a question, the reader) and closes back to it untouched.
+  // Pages of the APP part: I pKa 1–2 · II kinetics 3–7 · III synthesis methods 8–10 · IV C–C bonds 11 · V spectroscopy 12–17 · VI physical properties 18–20
+  const QREF = [
+    { id: 'pt', t: 'Periodic table', key: 'PT', from: 1, to: 1 },
+    { id: 'fg', t: 'Functional groups', key: 'FG', from: 1, to: 2 },
+    { id: 'pka', t: 'pKa values', key: 'APP', from: 1, to: 2 },
+    { id: 'reag', t: 'Reagents', reagents: true },
+    { id: 'spec', t: 'Spectroscopy tables', key: 'APP', from: 12, to: 17 },
+    { id: 'syn', t: 'Synthesis methods', key: 'APP', from: 8, to: 10 },
+    { id: 'cc', t: 'C–C bond formation', key: 'APP', from: 11, to: 11 },
+    { id: 'phys', t: 'Physical properties', key: 'APP', from: 18, to: 20 },
+    { id: 'kin', t: 'Kinetics', key: 'APP', from: 3, to: 7 },
+    { id: 'mm', t: 'Molecular models', key: 'MM', from: 1, to: 1 },
+  ];
+  let qref = null;
+  function qrefState() { try { return Object.assign({ tab: 'pt', z: 1 }, JSON.parse(sessionStorage.getItem('oc.qref') || '{}')); } catch (e) { return { tab: 'pt', z: 1 }; } }
+  function toggleQuickRef(tabId) {
+    if (qref && !tabId) return qref.close();
+    if (qref) return qref.show(tabId);
+    const S = qrefState(); if (tabId) S.tab = tabId;
+    const saveS = () => { try { sessionStorage.setItem('oc.qref', JSON.stringify(S)); } catch (e) { } };
+    const body = H('div', { class: 'qr-body' });
+    const tabs = H('div', { class: 'qr-tabs' });
+    const zoom = f => { S.z = Math.max(0.6, Math.min(4, S.z * f)); saveS(); layout(); };
+    const openFull = H('a', { class: 'btn sm ghost', title: 'Open this in the full reader (leaves the current screen)' }, 'Open in reader ↗');
+    const panel = H('div', { class: 'qr-panel', role: 'dialog', 'aria-label': 'Quick reference' },
+      H('div', { class: 'qr-head' },
+        H('b', { class: 'grow' }, '📚 Quick reference'),
+        H('button', { class: 'btn sm', title: 'Smaller', onclick: () => zoom(1 / 1.2) }, '−'),
+        H('button', { class: 'btn sm', title: 'Bigger', onclick: () => zoom(1.2) }, '+'),
+        openFull,
+        H('button', { class: 'btn sm', title: 'Close (Esc)', onclick: () => close() }, '✕')),
+      tabs, body);
+    const shade = H('div', { class: 'qr-shade', onclick: () => close() });
+    document.body.append(shade, panel);
+    requestAnimationFrame(() => { panel.classList.add('on'); shade.classList.add('on'); });
+    // keys go to the drawer, not to the game/question underneath (Esc closes)
+    const keys = e => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (!(e.target.matches && e.target.matches('input, textarea'))) e.stopPropagation();
+    };
+    window.addEventListener('keydown', keys, true);
+    let io = null, pages = [], unpinch = () => { };
+    function show(id) {
+      S.tab = id; saveS();
+      tabs.innerHTML = '';
+      for (const r of QREF) tabs.append(H('button', { class: 'chip' + (r.id === id ? ' on' : ''), onclick: () => show(r.id) }, r.t));
+      const r = QREF.find(x => x.id === id) || QREF[0];
+      if (io) io.disconnect(); body.innerHTML = ''; body.scrollTop = 0; pages = [];
+      openFull.href = r.key ? `#/ref/${r.key}/${r.from}` : '#/game/forge';
+      openFull.onclick = () => close();
+      if (r.reagents) return showReagents();
+      io = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) draw(en.target); }, { root: body, rootMargin: '600px 0px' });
+      for (let p = r.from; p <= r.to; p++) {
+        const box = H('div', { class: 'qr-page' }, H('canvas'));
+        box._key = r.key; box._p = p;
+        pages.push(box); body.append(box); io.observe(box);
+      }
+      layout();
+    }
+    function layout() {
+      const w = Math.round((body.clientWidth - 40) * S.z);   // room for a desktop scrollbar
+      for (const b of pages) { b.style.width = w + 'px'; b.style.aspectRatio = String(b._ratio || 783.36 / 693.36); if (b._w && b._w !== w) { b._w = 0; draw(b); } }
+    }
+    async function draw(b) {
+      const w = parseFloat(b.style.width); if (!w || b._w === w || b._busy) return;
+      b._busy = true;
+      try {
+        const cv = H('canvas');
+        const sz = await OCPdf.renderPage(b._key, b._p, w, cv);
+        if (!b.isConnected) return;
+        if (sz) { b._ratio = sz.h / sz.w; b.style.aspectRatio = String(b._ratio); }
+        b.querySelector('canvas').replaceWith(cv); b._w = w;
+      } catch (e) { b.innerHTML = '<div class="empty">Open the book once in “Read” so this page is available offline.</div>'; }
+      finally { b._busy = false; if (b.isConnected && parseFloat(b.style.width) !== b._w && b._w) draw(b); }
+    }
+    function showReagents() {
+      const R = window.OCQ_REAGENTS || {};
+      const q = H('input', { class: 'qr-search', placeholder: 'Search reagents or what they do…', type: 'search' });
+      const list = H('div', { class: 'qr-reag' });
+      const fill = () => {
+        const s = q.value.trim().toLowerCase(); list.innerHTML = '';
+        for (const [k, [name, what]] of Object.entries(R)) {
+          if (s && !(name + ' ' + what + ' ' + k).toLowerCase().includes(s)) continue;
+          list.append(H('div', { class: 'qr-r' }, H('b', { html: fmt(name) }), H('div', { class: 'muted', html: fmt(what) })));
+        }
+        if (!list.children.length) list.append(H('div', { class: 'empty' }, 'No reagent matches.'));
+      };
+      q.oninput = fill; body.append(q, list); fill();
+    }
+    if (window.StudyPinch) unpinch = StudyPinch.attach(body, { pageSel: '.qr-page', min: 0.6, max: 4, getZoom: () => S.z, zoomBy: f => { S.z = Math.max(0.6, Math.min(4, S.z * f)); saveS(); layout(); } });
+    const onResize = () => layout(); window.addEventListener('resize', onResize);
+    function close() {
+      window.removeEventListener('keydown', keys, true); window.removeEventListener('resize', onResize);
+      if (io) io.disconnect(); unpinch();
+      panel.classList.remove('on'); shade.classList.remove('on');
+      setTimeout(() => { panel.remove(); shade.remove(); }, 250);
+      qref = null; qrefBtn && qrefBtn.classList.remove('on');
+    }
+    qref = { close, show };
+    qrefBtn && qrefBtn.classList.add('on');
+    show(S.tab);
+  }
+  let qrefBtn = null;
+  function addQuickRefButton() {
+    qrefBtn = H('button', { class: 'qr-fab', title: 'Quick reference: periodic table, functional groups, pKa, spectroscopy, reagents… (\\)', onclick: () => toggleQuickRef() }, '📚 Reference');
+    document.body.append(qrefBtn);
+    // "\" opens/closes it from anywhere
+    window.addEventListener('keydown', e => { if (e.key === '\\' && !(e.target.matches && e.target.matches('input, textarea, [contenteditable]'))) { e.preventDefault(); e.stopPropagation(); toggleQuickRef(); } }, true);
+  }
+
   // ------------------------------------------------------------------ boot
+  addQuickRefButton();
   applyTheme();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   renderShell();

@@ -36,7 +36,7 @@
 
 /* playing */
 .gq-play { max-width: 860px; }
-.gq-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 8px 0; }
+.gq-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: sticky; top: var(--sat, 0px); z-index: 4; background: var(--bg); padding: 8px 0; }
 .gq-title { flex: 1; min-width: 160px; font-size: 15px; }
 .gq-hearts { font-size: 18px; letter-spacing: 2px; }
 .gq-combo { font-weight: 800; color: var(--amber); min-width: 52px; transition: transform .2s; }

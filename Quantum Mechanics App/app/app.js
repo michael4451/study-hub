@@ -553,7 +553,7 @@ let bookPage = 26, bookZoom = 1, bookMarks = null, bookPinch = null, qmNotes = n
 function viewBook(page) {
   if (page) bookPage = page;
   const P = readerPrefs();
-  main.innerHTML = `<div class="pv" style="grid-template-columns:minmax(0,1fr)"><div class="book" style="height:100vh">
+  main.innerHTML = `<div class="pv" style="grid-template-columns:minmax(0,1fr)"><div class="book" style="height:calc(100vh - var(--sat,0px))">
     <div class="toolbar" style="flex-wrap:wrap">
       <button class="btn sm" id="bp" title="Previous page (←)">◀</button><input type="number" id="bn" value="${bookPage}" style="width:76px"><span class="muted" style="font-size:13px" id="btot"></span><button class="btn sm" id="bx" title="Next page (→)">▶</button>
       <span class="muted" style="font-size:13px" id="bt"></span>

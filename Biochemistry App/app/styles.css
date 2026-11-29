@@ -21,7 +21,7 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--text);font-family:"Segoe UI","Rubik","Assistant",Arial,sans-serif;line-height:1.65;font-size:16.5px}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
-.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.top{position:sticky;top:var(--sat,0px);z-index:10;display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
 .brand{font-weight:700;font-size:1.15rem;color:var(--text)}
 .top nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
 .top nav a{padding:6px 12px;border-radius:999px;color:var(--muted);font-weight:500}
