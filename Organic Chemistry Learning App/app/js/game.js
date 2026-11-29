@@ -34,6 +34,11 @@
     arrow1: ['🏹', 'Arrow pusher', 'Complete a mechanism in Arrow Pusher'],
     arrowPerfect: ['🎯', 'Clean arrows', 'A mechanism with no wrong arrows and no hints'],
     arrowAll: ['🧠', 'Mechanism master', 'Complete every Arrow Pusher mechanism'],
+    resAll: ['🔄', 'Resonance pro', 'Complete every Resonance Builder level'],
+    radAll: ['🪝', 'Radical thinker', 'Complete every Radical Arrows level'],
+    acidAll: ['⚖️', 'pKa sense', 'Complete every Acid–Base Arena level'],
+    stereoAll: ['🪞', 'Mirror master', 'Complete every Stereo Studio level'],
+    retroAll: ['🔙', 'Retro thinker', 'Solve a retrosynthesis on every difficulty'],
   };
   function award(key) {
     const g = G(); if (g.badges[key]) return;
@@ -187,6 +192,10 @@
         A.H('div', { class: 'gq-feature-i' }, '🏹'),
         A.H('div', {}, A.H('div', { class: 'eyebrow' }, 'New · hands-on'), A.H('b', {}, 'Arrow Pusher'),
           A.H('p', {}, 'Drag curved arrows with your finger or Pencil and watch the electrons flow: acid–base, S', A.H('sub', {}, 'N'), '2, S', A.H('sub', {}, 'N'), '1, E2, additions, acyl substitution, Grignard… The skill every orgo exam tests.'), A.H('small', {}, (() => { const s = Object.values((G().arrows || {})).reduce((a, b) => a + b, 0); return `⭐ ${s} / ${(window.OCQ_MECH || []).length * 3} stars · Play →`; })()))),
+      A.H('a', { class: 'gq-feature alt', href: '#/game/tutorials' },
+        A.H('div', { class: 'gq-feature-i' }, '📚'),
+        A.H('div', {}, A.H('div', { class: 'eyebrow' }, 'Every tutorial in the book'), A.H('b', {}, 'Book tutorials'),
+          A.H('p', {}, 'One game per Essential Skill tutorial: Acid–Base Arena, Stereo Studio (Fischer, wedge & Newman), Arrow Pusher, Resonance Builder, Radical Arrows and Retrosynthesis.'), A.H('small', {}, 'Open →'))),
       A.H('div', { class: 'gq-modes' },
         modeCard('⚗️', 'Synthesis Forge', 'Turn a starting compound into the target, one reagent at a time. The skill that makes orgo click.', () => location.hash = '#/game/forge', `${g.forge.solved} solved`),
         modeCard('⚡', 'Reaction Rush', 'Endless products, reagents and concepts — no clock, take your time. Three lives. How far can you go?', () => location.hash = '#/game/rush', `best ${g.best.rush || 0}`),
@@ -531,6 +540,140 @@
   }
 
   /* ================================================================ entry ================================================================ */
+  /* ================================================================ RETROSYNTHESIS ================================================================ */
+  // The book's "Synthesis and Retrosynthetic Analysis" tutorial: start at the target and work BACKWARD to an
+  // available starting material. Each step: which compound + reagent could have made the current one?
+  const INTO = {}; for (const e of RXN) (INTO[e[2]] = INTO[e[2]] || []).push(e);
+  const CC = new Set(['CH3I', 'CO2', 'HCHO', 'NaCN']);   // reagents that make a new C–C bond
+  function viewRetroMenu(main) {
+    const g = G(); g.retro = g.retro || {};
+    main.append(A.H('div', { class: 'wrap gq' },
+      A.H('a', { class: 'btn sm ghost', href: '#/game/tutorials' }, '← Tutorials'),
+      A.H('h1', { class: 'mt8' }, '🔙 Retrosynthesis'),
+      A.H('p', { class: 'lede' }, 'Work backward like a synthetic chemist. You see the target and the starting material you are allowed to use. At each step choose the compound and reagent that could have made what you have – until you reach the starting material. Then read your synthesis forward.'),
+      window.OCBookLink ? window.OCBookLink(A, 891) : null,
+      A.H('div', { class: 'gq-modes' },
+        modeCard('🟢', 'Easy · 2 steps', 'Change a functional group.', () => location.hash = '#/game/retro/easy', g.retro.easy ? '✓ solved' : ''),
+        modeCard('🟠', 'Medium · 3–4 steps', 'Change the functional group and its position, or add a carbon.', () => location.hash = '#/game/retro/medium', g.retro.medium ? '✓ solved' : ''),
+        modeCard('🔴', 'Hard · 5–6 steps', 'Long routes with C–C bond disconnections.', () => location.hash = '#/game/retro/hard', g.retro.hard ? '✓ solved' : '')),
+      A.H('div', { class: 'ap-how mt24' }, A.H('h3', {}, 'Strategy from the book'), A.H('ul', {},
+        A.H('li', {}, 'First compare the ', A.H('b', {}, 'carbon skeletons'), '. Same skeleton → you only need to change or move the functional group.'),
+        A.H('li', {}, 'One more carbon in the target → look for a C–C bond-forming step (Grignard + CO', A.H('sub', {}, '2'), ' or HCHO, cyanide, acetylide + CH', A.H('sub', {}, '3'), 'I).'),
+        A.H('li', {}, 'Ask: “which functional group could I turn into this one?” – e.g. a ketone comes from a 2° alcohol or an alkyne.'),
+        A.H('li', {}, 'Keep it as short as possible: the fewer steps, the better the synthesis.')))));
+  }
+  function viewRetro(main, level) {
+    if (!['easy', 'medium', 'hard'].includes(level)) { location.hash = '#/game/retro'; return; }
+    const g = G(); g.retro = g.retro || {};
+    const pz = makePuzzle(level === 'hard' ? 'hard' : level);
+    if (!pz) { main.append(A.H('div', { class: 'empty' }, 'Could not make a puzzle.')); return; }
+    const reach = bfs(pz.start);   // what can be made from the starting material
+    let cur = pz.target, chain = [], mistakes = 0, over = false;
+    const chainEl = A.H('div', { class: 'gq-chain rt-chain' }), msg = A.H('div', { class: 'gq-msg' }), opts = A.H('div', { class: 'rt-opts' });
+    const stepsEl = A.H('span', { class: 'gq-score' });
+    main.append(A.H('div', { class: 'wrap gq gq-play' },
+      A.H('div', { class: 'gq-top' }, A.H('a', { class: 'btn sm ghost', href: '#/game/retro' }, '✕'), A.H('b', { class: 'gq-title' }, `🔙 Retrosynthesis · ${level}`), stepsEl),
+      A.H('div', { class: 'gq-goal' },
+        A.H('div', { class: 'gq-cmp start', html: `<em>Available starting material</em>${cmpd(pz.start)}` }),
+        A.H('div', { class: 'gq-goal-arrow' }, `⇐ ${pz.par} step${pz.par > 1 ? 's' : ''} (shortest) ⇐`),
+        A.H('div', { class: 'gq-cmp target', html: `<em>Target</em>${cmpd(pz.target)}` })),
+      chainEl, msg,
+      A.H('div', { class: 'eyebrow mt16' }, 'Which compound + reagent could have made the left-most compound?'), opts,
+      A.H('div', { class: 'row', style: { gap: '8px', marginTop: '12px', flexWrap: 'wrap' } },
+        A.H('button', { class: 'btn', onclick: () => undo() }, '↶ Undo step'),
+        A.H('button', { class: 'btn', onclick: () => hint() }, '💡 Hint'),
+        A.H('button', { class: 'btn ghost', onclick: () => reveal() }, 'Show a route'))));
+    const say = (h, c) => { msg.className = 'gq-msg in ' + (c || ''); msg.innerHTML = h; };
+    function draw() {
+      stepsEl.textContent = `${chain.length} step${chain.length === 1 ? '' : 's'} back · ${mistakes ? '✗ ' + mistakes : 'no mistakes'}`;
+      chainEl.innerHTML = '';
+      // retrosynthetic chain, target on the right
+      const nodes = [pz.target, ...chain.map(e => e[0])];
+      nodes.slice().reverse().forEach((k, i, arr) => {
+        chainEl.append(A.H('div', { class: 'gq-cmp small' + (k === pz.target ? ' target' : '') + (k === pz.start ? ' start' : ''), html: cmpd(k) }));
+        if (i < arr.length - 1) { const e = chain[arr.length - 2 - i]; chainEl.append(A.H('div', { class: 'gq-step', html: `<span>${reagHTML(e[1])}</span><i>→</i>` })); }
+      });
+      chainEl.scrollLeft = 0;
+      opts.innerHTML = '';
+      if (over) return;
+      const real = INTO[cur] || [];
+      const decoys = shuffle(RXN.filter(e => e[2] !== cur && !real.some(r => r[0] === e[0] && r[1] === e[1]))).slice(0, Math.max(3, 6 - real.length));
+      for (const e of shuffle(real.concat(decoys))) {
+        const b = A.H('button', { class: 'rt-opt', html: `${cmpd(e[0])}<span class="gq-arrow">—${reagHTML(e[1])}→</span><span class="rt-q">?</span>` });
+        b.onclick = () => pick(e, b);
+        opts.append(b);
+      }
+    }
+    function pick(e, btn) {
+      if (over) return;
+      if (e[2] !== cur) {
+        mistakes++; sfx('bad'); btn.classList.add('shake'); setTimeout(() => btn.classList.remove('shake'), 450);
+        say(`<b>No.</b> ${A.esc(COMP[e[0]][0])} + ${reagHTML(e[1])} gives <b>${A.esc(COMP[e[2]][0])}</b>, not ${A.esc(COMP[cur][0])}.`, 'bad'); draw(); return;
+      }
+      if (e[0] === pz.target || chain.some(c => c[0] === e[0])) {
+        mistakes++; sfx('bad');
+        say(`You already passed through <b>${A.esc(COMP[e[0]][0])}</b> – that step goes in a circle. Pick a precursor that brings you closer to the starting material.`, 'bad'); return;
+      }
+      if (reach.dist[e[0]] == null) {
+        mistakes++; sfx('bad');
+        say(`That reaction does make ${A.esc(COMP[cur][0])} – but <b>${A.esc(COMP[e[0]][0])}</b> cannot be made from your starting material with these reactions. A dead end – choose another precursor.`, 'bad'); return;
+      }
+      chain.push(e); cur = e[0]; sfx('step');
+      say(`<b>✔ ${A.esc(COMP[e[0]][0])} ⟹ ${A.esc(COMP[e[2]][0])}</b> with ${reagHTML(e[1])}. ${A.fmt(e[4])}${CC.has(e[1]) ? '<div class="mt8">🔪 <b>C–C disconnection</b>: this step builds the carbon skeleton.</div>' : ''}`, 'good');
+      if (cur === pz.start) return win();
+      draw();
+    }
+    function undo() { if (over || !chain.length) return; chain.pop(); cur = chain.length ? chain[chain.length - 1][0] : pz.target; say('Step undone.'); draw(); }
+    function hint() {
+      if (over) return; mistakes++;
+      // the precursor on a shortest route from the start
+      const best = (INTO[cur] || []).filter(e => reach.dist[e[0]] != null).sort((a, b) => reach.dist[a[0]] - reach.dist[b[0]])[0];
+      if (!best) { say('Dead end – undo a step.', 'bad'); return; }
+      say(`💡 Think about how to make <b>${A.esc(COMP[cur][2])}</b>: what functional group could become it? (One good precursor is a <b>${A.esc(COMP[best[0]][2])}</b>.)`);
+      draw();
+    }
+    function reveal() { if (over) return; over = true; sfx('lose'); say(`<b>A shortest route (read forward):</b><div class="mt8">${routeText(pz.sol)}</div>`); draw(); opts.append(A.H('button', { class: 'btn primary', onclick: () => A.route() }, 'New target')); }
+    function win() {
+      over = true;
+      const stars = mistakes === 0 && chain.length <= pz.par ? 3 : mistakes <= 2 ? 2 : 1;
+      g.retro[level] = Math.max(g.retro[level] || 0, stars);
+      if (g.retro.easy && g.retro.medium && g.retro.hard) award('retroAll');
+      addXP(30 * stars + 15 * pz.par); A.St.addXP(15 * pz.par, true); save();
+      sfx('win'); confetti(); draw();
+      const fwd = chain.slice().reverse();
+      say(`<div class="gq-big">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><b>Retrosynthesis complete!</b> Your synthesis, read forward:<div class="mt8">${routeText(fwd)}</div>${chain.length > pz.par ? `<div class="muted mt8">Shortest possible: ${pz.par} steps.</div>` : ''}`, 'good');
+      msg.append(A.H('div', { class: 'row', style: { gap: '8px', marginTop: '10px', justifyContent: 'center' } }, A.H('button', { class: 'btn primary', onclick: () => A.route() }, 'New target'), A.H('a', { class: 'btn ghost', href: '#/game/retro' }, 'Back')));
+    }
+    say(`Start at the target, <b>${A.esc(COMP[pz.target][0])}</b>, and work back to <b>${A.esc(COMP[pz.start][0])}</b>.`);
+    draw();
+  }
+
+  /* ================================================================ BOOK TUTORIALS ================================================================ */
+  function viewTutorials(main) {
+    const g = G();
+    const stars = (obj, ids) => ids.reduce((s, id) => s + ((obj || {})[id] || 0), 0);
+    const packStars = pk => { const P = (window.OCQ_PACKS || {})[pk]; return P ? [stars(g.arrows, P.list.map(m => m.id)), P.list.length * 3] : [0, 0]; };
+    const T = [
+      { p: 117, t: 'Acids and Bases', after: 'Chapter 2', game: '#/game/acids', name: '⚖️ Acid–Base Arena', s: window.OCAcidBase ? [stars(g.acids, OCAcidBase.LEVELS.map(l => l.id)), OCAcidBase.LEVELS.length * 3] : [0, 0] },
+      { p: 179, t: 'Using Molecular Models', after: 'Chapter 3', game: null, name: 'Hands-on with a model kit', note: 'This one needs a physical model kit. For 3D shapes on screen, Orbital Lab’s “Molecules & Bonds” tab can help.' },
+      { p: 224, t: 'Interconverting Structural Representations', after: 'Chapter 4', game: '#/game/stereo', name: '🪞 Stereo Studio', s: window.OCStereo ? [stars(g.stereo, OCStereo.LEVELS.map(l => l.id)), OCStereo.LEVELS.length * 3] : [0, 0] },
+      { p: 262, t: 'Drawing Curved Arrows', after: 'Chapter 5', game: '#/game/arrows', name: '🏹 Arrow Pusher', s: packStars('mech') },
+      { p: 419, t: 'Drawing Resonance Contributors', after: 'Chapter 8', game: '#/game/resonance', name: '🔄 Resonance Builder', s: packStars('res') },
+      { p: 600, t: 'Drawing Curved Arrows in Radical Systems', after: 'Chapter 12', game: '#/game/radicals', name: '🪝 Radical Arrows', s: packStars('rad') },
+      { p: 891, t: 'Synthesis and Retrosynthetic Analysis', after: 'Chapter 17', game: '#/game/retro', name: '🔙 Retrosynthesis', s: [['easy', 'medium', 'hard'].reduce((s, k) => s + (((g.retro || {})[k]) || 0), 0), 9] },
+    ];
+    main.append(A.H('div', { class: 'wrap gq' },
+      A.H('a', { class: 'btn sm ghost', href: '#/game' }, '← Quest'),
+      A.H('h1', { class: 'mt8' }, '📚 Book tutorials'),
+      A.H('p', { class: 'lede' }, 'Every “Essential Skill” tutorial in Bruice has its own hands-on game here, following the tutorial step by step. Read the tutorial in the book, then master it in the game.'),
+      A.H('div', { class: 'tu-list' }, T.map(x => A.H('div', { class: 'tu-row' },
+        A.H('div', { class: 'tu-t' }, A.H('div', { class: 'muted', style: { fontSize: '12px' } }, `Tutorial after ${x.after} · p. ${x.p}`), A.H('b', {}, x.t)),
+        A.H('div', { class: 'tu-g' },
+          x.game ? A.H('a', { class: 'btn primary', href: x.game }, x.name) : A.H('span', { class: 'muted', style: { fontSize: '13px' } }, x.note),
+          x.s ? A.H('span', { class: 'gq-stars', style: { marginLeft: '8px' } }, `⭐ ${x.s[0]}/${x.s[1]}`) : null,
+          window.OCBookLink ? window.OCBookLink(A, x.p) : null))))));
+  }
+
   // shared with Arrow Pusher (arrows.js)
   const KIT = { G, save: () => save(), sfx: k => sfx(k), confetti: () => confetti(), addXP: n => addXP(n), award: k => award(k) };
   window.OCGame = {
@@ -543,7 +686,13 @@
       if (a === 'forge') return b ? viewForge(main, ['easy', 'medium', 'hard'].includes(b) ? b : 'medium') : viewForgeMenu(main);
       if (a === 'daily') return viewDaily(main);
       if (a === 'boss') return viewBoss(main, +b);
-      if (a === 'arrows' && window.OCArrows) return window.OCArrows.view(main, args.slice(1), A, KIT);
+      if (a === 'arrows' && window.OCArrows) return window.OCArrows.view(main, args.slice(1), A, KIT, 'mech');
+      if (a === 'resonance' && window.OCArrows) return window.OCArrows.view(main, args.slice(1), A, KIT, 'res');
+      if (a === 'radicals' && window.OCArrows) return window.OCArrows.view(main, args.slice(1), A, KIT, 'rad');
+      if (a === 'acids' && window.OCAcidBase) return window.OCAcidBase.view(main, args.slice(1), A, KIT);
+      if (a === 'stereo' && window.OCStereo) return window.OCStereo.view(main, args.slice(1), A, KIT);
+      if (a === 'retro') return b ? viewRetro(main, b) : viewRetroMenu(main);
+      if (a === 'tutorials') return viewTutorials(main);
       viewHub(main);
     },
     // for checking the map: every reaction's start and end compound exists
