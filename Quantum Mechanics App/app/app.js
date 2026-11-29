@@ -160,6 +160,7 @@ async function renderPages(container, first, _unused, scale, findText, onPage) {
       const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
       cv.style.width = css.width + 'px'; cv.style.height = css.height + 'px';
       entry.cv = cv; if (!div.querySelector('canvas')) div.prepend(cv);
+      if (qmNotes && qmNotes.pw === container) qmNotes.n.decorate(div, n);
       entry.task = page.render({ canvasContext: cv.getContext('2d'), viewport: vp });
       await entry.task.promise;
       if (drawn.get(n) !== entry) return;
@@ -540,7 +541,7 @@ function onSwipe(el, fn) {
   let sx = null, sy = 0;
   el.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
   el.addEventListener('touchend', e => {
-    if (sx === null || el.scrollWidth > el.clientWidth + 4) return;   // zoomed in: swipes pan the page
+    if (sx === null || (window.StudyNotes && StudyNotes.drawing) || el.scrollWidth > el.clientWidth + 4) return;   // zoomed in or drawing: no page turn
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) fn(dx < 0 ? 1 : -1);
   }, { passive: true });
@@ -548,7 +549,7 @@ function onSwipe(el, fn) {
 let readerKeys = null;
 document.addEventListener('keydown', e => { if (readerKeys && !(e.target.matches && e.target.matches('input, textarea, select, [contenteditable]'))) readerKeys(e); });
 
-let bookPage = 26, bookZoom = 1, bookMarks = null, bookPinch = null;
+let bookPage = 26, bookZoom = 1, bookMarks = null, bookPinch = null, qmNotes = null;   // qmNotes: drawing/notes/bookmarks for the book view
 function viewBook(page) {
   if (page) bookPage = page;
   const P = readerPrefs();
@@ -561,10 +562,10 @@ function viewBook(page) {
     </div><div class="pdfwrap" id="pw"${P.mode === 'single' ? ' style="justify-content:flex-start"' : ''}></div></div></div>`;
   const pw = $('#pw');
   let view = null, total = 0;
-  const label = n => { if (!document.body.contains(pw)) return; bookPage = n; $('#bn').value = n; history.replaceState(null, '', '#/book/' + n); $('#bt').textContent = 'book p. ' + (n - 13); };
+  const label = n => { if (!document.body.contains(pw)) return; bookPage = n; $('#bn').value = n; history.replaceState(null, '', '#/book/' + n); $('#bt').textContent = 'book p. ' + (n - 13); if (qmNotes && qmNotes.pw === pw) qmNotes.n.refresh(); };
   let go, cur;
   if (P.mode === 'single') {
-    const show = (n, keep) => renderSingle(pw, n, bookZoom, P.fit, bookMarks && bookMarks.page === n ? bookMarks.marks : null, keep).then(r => { if (r) { total = r.numPages; $('#btot').textContent = '/ ' + total; label(r.n); } });
+    const show = (n, keep) => renderSingle(pw, n, bookZoom, P.fit, bookMarks && bookMarks.page === n ? bookMarks.marks : null, keep).then(r => { if (r) { total = r.numPages; $('#btot').textContent = '/ ' + total; label(r.n); if (qmNotes) { qmNotes.n.decorate(pw.querySelector('.pg'), r.n); qmNotes.n.refresh(); } } });
     go = n => { n = Math.max(1, n | 0); if (total) n = Math.min(total, n); label(n); show(n); };
     cur = () => bookPage;
     go.show = show;
@@ -592,13 +593,15 @@ function viewBook(page) {
   // pinch zooms only the pages, not the toolbar
   if (bookPinch) bookPinch();
   bookPinch = null;
+  if (qmNotes) qmNotes.n.detach();
+  qmNotes = window.StudyNotes ? { pw, n: StudyNotes.attach({ book: 'qm', bar: main.querySelector('.toolbar'), current: () => cur(), goTo: n => go(n), label: n => 'book p. ' + (n - 13) }) } : null;
   if (window.StudyPinch) {
     const detach = bookPinch = StudyPinch.attach(pw, { pageSel: '.pg', min: 0.4, max: 6, getZoom: () => bookZoom, zoomBy: f => {
       bookZoom = Math.max(0.4, Math.min(6, bookZoom * f));
       if (P.mode === 'single') { const d = pw.querySelector('.pg'); if (d) stretch(d, f); go.show(cur(), true); }
       else if (view && view.rescale) view.rescale(f);
     } });
-    const stop = () => { if (!document.body.contains(pw)) { detach(); if (bookPinch === detach) bookPinch = null; window.removeEventListener('hashchange', stop); } };
+    const stop = () => { if (!document.body.contains(pw)) { detach(); if (bookPinch === detach) bookPinch = null; if (qmNotes && qmNotes.pw === pw) { qmNotes.n.detach(); qmNotes = null; } window.removeEventListener('hashchange', stop); } };
     window.addEventListener('hashchange', stop);
   }
   label(bookPage);

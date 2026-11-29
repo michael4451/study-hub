@@ -724,6 +724,31 @@
   const readerPrefs = () => Object.assign({ mode: 'single', fit: 'page' }, St.S.settings.reader || {});
   function setReaderPref(k, v) { St.S.settings.reader = Object.assign(readerPrefs(), { [k]: v }); St.save(); sessionStorage.removeItem('readerZoom'); }
 
+  // drawing, notes and bookmarks (shared/annotate.js) – stored per full-book page so every reader of the book sees them
+  function readerNotes(key, bar, current, gotoLocal) {
+    if (!window.StudyNotes) return null;
+    const fp = (k, p) => OCPdf.fullPage ? OCPdf.fullPage(k, p) : null;
+    const full = p => fp(key, p) || p;
+    const book = fp(key, 1) ? 'ochem' : 'ochem-' + key;
+    const label = n => {
+      if (book !== 'ochem') return 'p. ' + n;
+      const loc = OCPdf.locate(n); if (!loc) return 'p. ' + n;
+      const m = /^C-(\d+)$/.exec(loc.key);
+      if (m) return 'Ch ' + (+m[1]) + ' · p. ' + loc.page;
+      const r = (window.OC_REFS || []).find(x => x.key === loc.key);
+      return (r ? r.title : loc.key) + ' · p. ' + loc.page;
+    };
+    const goTo = n => {
+      if (book !== 'ochem') return gotoLocal(n);
+      const loc = OCPdf.locate(n); if (!loc) return;
+      if (loc.key === key) return gotoLocal(loc.page);
+      const m = /^C-(\d+)$/.exec(loc.key);
+      location.hash = m ? '#/read/' + (+m[1]) + '/' + loc.page : '#/ref/' + loc.key + '/' + loc.page;
+    };
+    const n = StudyNotes.attach({ book, bar, current: () => full(current()), goTo, label });
+    return { decorate: (el, p) => n.decorate(el, full(p)), refresh: () => n.refresh(), detach: () => n.detach() };
+  }
+
   function pageViewer(main, key, numPages, opts = {}) {
     return readerPrefs().mode === 'single' ? singlePageViewer(main, key, numPages, opts) : scrollPageViewer(main, key, numPages, opts);
   }
@@ -788,13 +813,14 @@
       const y = pagesBox.getBoundingClientRect().top + window.scrollY - (bar.offsetHeight || 50) - 6;
       if (!opts.keepTop && (P.fit === 'width' || Math.abs(window.scrollY - y) > 4)) window.scrollTo(0, Math.max(0, y));
       draw(); opts.onPage && opts.onPage(p);
+      if (notes) { notes.decorate(pageBox, p); notes.refresh(); }
     }
     const zoom = f => { zoomF = Math.max(0.5, Math.min(6, zoomF * f)); draw(); };
     // swipe left/right to turn pages (only when not zoomed in)
     let sx = null, sy = 0;
     stage.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
     stage.addEventListener('touchend', e => {
-      if (sx === null || pageBox.offsetWidth > pagesBox.clientWidth + 4) return;   // zoomed in: swipes pan the page
+      if (sx === null || (window.StudyNotes && StudyNotes.drawing) || pageBox.offsetWidth > pagesBox.clientWidth + 4) return;   // zoomed in or drawing: no page turn
       const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goto(cur + (dx < 0 ? 1 : -1));
     }, { passive: true });
@@ -809,7 +835,9 @@
     );
     // pinch zooms only the page, not the toolbar
     const unpinch = window.StudyPinch ? StudyPinch.attach(pagesBox, { pageSel: '.pagebox', min: 0.5, max: 6, getZoom: () => zoomF, zoomBy: f => { zoomF = Math.max(0.5, Math.min(6, zoomF * f)); draw(); } }) : () => { };
-    cleanup = () => { window.removeEventListener('resize', onResize); unpinch(); };
+    const notes = readerNotes(key, bar, () => cur, p => goto(p));
+    if (notes && started) { notes.decorate(pageBox, cur); notes.refresh(); }
+    cleanup = () => { window.removeEventListener('resize', onResize); unpinch(); notes && notes.detach(); };
     keyHandler = e => {
       if (e.key === '+' || e.key === '=') zoom(1.15); else if (e.key === '-') zoom(1 / 1.15);
       else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goto(cur + 1); }
@@ -829,7 +857,7 @@
     const io = new IntersectionObserver(entries => {
       for (const en of entries) {
         const b = en.target;
-        if (en.isIntersecting) { if (!b._r) { b._r = true; const cv = b.querySelector('canvas'); OCPdf.renderPage(key, +b.dataset.p, b.clientWidth || width, cv).catch(err => console.error(err)); } }
+        if (en.isIntersecting) { if (notesS) notesS.decorate(b, +b.dataset.p); if (!b._r) { b._r = true; const cv = b.querySelector('canvas'); OCPdf.renderPage(key, +b.dataset.p, b.clientWidth || width, cv).catch(err => console.error(err)); } }
         else if (b._r) { b._r = false; const cv = b.querySelector('canvas'); cv.width = 1; cv.height = 1; }
       }
     }, { rootMargin: '1400px 0px' });
@@ -857,7 +885,10 @@
       H('button', { class: 'btn sm', onclick: () => zoom(1.15), title: 'Zoom in (+)' }, '+'),
     );
     const unpinch = window.StudyPinch ? StudyPinch.attach(pagesBox, { pageSel: '.pagebox', min: 0.3, max: 4, getZoom: () => width / 860, zoomBy: f => { width = Math.round(Math.max(260, Math.min(3400, width * f))); sessionStorage.setItem(zoomKey, width); layout(); } }) : () => { };
-    cleanup = () => { io.disconnect(); unpinch(); };
+    const notesS = readerNotes(key, bar, () => currentPage(), p => goto(p));
+    let nt = 0; const onSc = () => { clearTimeout(nt); nt = setTimeout(() => notesS && notesS.refresh(), 150); };
+    window.addEventListener('scroll', onSc, { passive: true }); onSc();
+    cleanup = () => { io.disconnect(); unpinch(); window.removeEventListener('scroll', onSc); notesS && notesS.detach(); };
     keyHandler = e => { if (e.key === '+' || e.key === '=') zoom(1.15); else if (e.key === '-') zoom(1 / 1.15); };
     return { bar, pagesBox, goto, currentPage };
   }
@@ -919,6 +950,7 @@
       holder.remove();
       const v = pageViewer(main, key, n, { title: r.title, ratio: sz.h / sz.w, back: H('a', { class: 'btn sm ghost', href: '#/read' }, '← Back') });
       main.append(H('div', { class: 'narrow', style: { maxWidth: 'none' } }, v.bar, v.pagesBox));
+      if (+args[1]) setTimeout(() => v.goto(+args[1]), 60);
     } catch (e) { holder.innerHTML = 'Could not open: ' + esc(e.message); }
   }
 

@@ -41,6 +41,7 @@
   <div class="t" id="title">Book</div>
   <div class="pg"><button id="prev" title="Previous page">‹</button><input id="pnum" inputmode="numeric" value="1"><span id="ptot">/ –</span><button id="next" title="Next page">›</button></div>
   <button id="zout" title="Smaller" class="hide-sm">−</button><button id="zin" title="Bigger" class="hide-sm">+</button>
+  <span id="snbar" style="display:inline-flex"></span>
   <button id="inv" title="Dark pages">☾</button>
 </header>
 <main id="pages"></main>
@@ -50,6 +51,7 @@
 <script src="books.js"></script>
 <script src="hub.js"></script>
 <script src="pinch.js"></script>
+<script src="annotate.js"></script>
 <script>
 (async function () {
   'use strict';
@@ -117,6 +119,9 @@
       mk(prefs.mode === 'single' ? '▤ Scroll' : '▢ Single', 'One page at a time / continuous scrolling', false, () => { prefs.mode = prefs.mode === 'single' ? 'scroll' : 'single'; savePrefs(); reopen(); }));
     $('zout').before(box);
   }
+  // drawing, notes and bookmarks (saved on this device, included in backups)
+  let goFn = () => { };
+  const notes = StudyNotes.attach({ book: book.id, bar: $('snbar'), current: () => +$('pnum').value || 1, goTo: n => goFn(n) });
   padTop();
   let start = +params.get('page');
   if (!start) { try { start = +localStorage.getItem(POS) || 1; } catch (e) { start = 1; } }
@@ -155,7 +160,9 @@
       cur = Math.max(1, Math.min(N, n | 0)); $('pnum').value = cur;
       try { localStorage.setItem(POS, cur); } catch (e) { }
       window.scrollTo(0, 0); draw();
+      notes.decorate(d, cur); notes.refresh();
     };
+    goFn = go;
     $('prev').onclick = () => go(cur - 1);
     $('next').onclick = () => go(cur + 1);
     $('pnum').onchange = () => go(+$('pnum').value);
@@ -174,7 +181,7 @@
     let sx = null, sy = 0;
     main.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
     main.addEventListener('touchend', e => {
-      if (sx === null || d.offsetWidth > window.innerWidth + 4) return;   // zoomed in: swipes pan the page
+      if (sx === null || StudyNotes.drawing || d.offsetWidth > window.innerWidth + 4) return;   // zoomed in or drawing: no page turn
       const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1));
     }, { passive: true });
@@ -204,6 +211,7 @@
   const rendered = new Map();   // n -> {canvas, task, w}
   async function render(n) {
     const d = els[n - 1]; const w = d.clientWidth;
+    notes.decorate(d, n);
     const r = rendered.get(n);
     if (r && r.w === w) return;
     if (r) r.task && r.task.cancel();   // the old canvas stays on screen (stretched) until the sharp one is ready
@@ -257,6 +265,7 @@
     st = setTimeout(() => {
       cur = currentPage();
       if (document.activeElement !== $('pnum')) $('pnum').value = cur;
+      notes.refresh();
       try { localStorage.setItem(POS, cur); } catch (e) { }
     }, 120);
   }, { passive: true });
@@ -286,7 +295,8 @@
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') { go(currentPage() - 1); e.preventDefault(); }
   });
 
-  setTimeout(() => { go(start); update(); }, 0);
+  goFn = go;
+  setTimeout(() => { go(start); update(); notes.refresh(); }, 0);
 })();
 </script>
 </body>

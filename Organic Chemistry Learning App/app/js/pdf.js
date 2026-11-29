@@ -217,5 +217,7 @@
     return null;
   }
 
-  window.OCPdf = { locate, getDoc, renderCrop, renderPage, pageCount, pageSize, chKey: ch => 'C-' + String(ch).padStart(2, '0') };
+  // page number in the full book PDF for page p of a split part (null if unknown)
+  const fullPage = (key, p) => RANGES[key] ? RANGES[key][0] + p - 1 : null;
+  window.OCPdf = { locate, fullPage, getDoc, renderCrop, renderPage, pageCount, pageSize, chKey: ch => 'C-' + String(ch).padStart(2, '0') };
 })();
