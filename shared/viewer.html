@@ -106,7 +106,10 @@
     const mk = (label, title, on, fn) => { const b = document.createElement('button'); b.textContent = label; b.title = title; if (on) b.className = 'primary'; b.onclick = fn; return b; };
     const pageNow = () => +$('pnum').value || 1;
     const reopen = () => {
-      try { localStorage.setItem('studyhub-viewer.szoom', 1); localStorage.setItem('studyhub-viewer.zoom', 1); } catch (e) { }   // fit = back to no zoom const u = new URL(location.href); u.searchParams.set('page', pageNow()); location.replace(u.href); };
+      // choosing a fit = back to no zoom
+      try { localStorage.setItem('studyhub-viewer.szoom', 1); localStorage.setItem('studyhub-viewer.zoom', 1); } catch (e) { }
+      const u = new URL(location.href); u.searchParams.set('page', pageNow()); location.replace(u.href);
+    };
     const box = document.createElement('span'); box.className = 'seg';
     box.append(
       mk('Fit page', 'Fit the whole page on screen', prefs.fit === 'page', () => { prefs.fit = 'page'; savePrefs(); reopen(); }),
