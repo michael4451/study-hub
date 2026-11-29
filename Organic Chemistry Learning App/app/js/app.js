@@ -1218,7 +1218,8 @@
     }
     function layout() {
       const w = Math.round((body.clientWidth - 40) * S.z);   // room for a desktop scrollbar
-      for (const b of pages) { b.style.width = w + 'px'; b.style.aspectRatio = String(b._ratio || 783.36 / 693.36); if (b._w && b._w !== w) { b._w = 0; draw(b); } }
+      // height = width × (page height / width), so pages keep their real proportions
+      for (const b of pages) { b.style.width = w + 'px'; b.style.height = Math.round(w * (b._ratio || 783.36 / 693.36)) + 'px'; if (b._w && b._w !== w) { b._w = 0; draw(b); } }
     }
     async function draw(b) {
       const w = parseFloat(b.style.width); if (!w || b._w === w || b._busy) return;
@@ -1227,7 +1228,7 @@
         const cv = H('canvas');
         const sz = await OCPdf.renderPage(b._key, b._p, w, cv);
         if (!b.isConnected) return;
-        if (sz) { b._ratio = sz.h / sz.w; b.style.aspectRatio = String(b._ratio); }
+        if (cv.width && cv.height) { b._ratio = cv.height / cv.width; b.style.height = Math.round(w * b._ratio) + 'px'; }   // proportions of the page as actually drawn (handles landscape pages)
         b.querySelector('canvas').replaceWith(cv); b._w = w;
       } catch (e) { b.innerHTML = '<div class="empty">Open the book once in “Read” so this page is available offline.</div>'; }
       finally { b._busy = false; if (b.isConnected && parseFloat(b.style.width) !== b._w && b._w) draw(b); }
