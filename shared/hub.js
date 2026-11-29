@@ -70,6 +70,22 @@
   }
   if (document.body) statusStrip(); else document.addEventListener('DOMContentLoaded', statusStrip);
 
+  /* No page zoom: pinching or double-tapping never zooms the whole app. (The PDF readers have their
+     own pinch that zooms only the pages – shared/pinch.js – and keeps working.) */
+  (function noPageZoom() {
+    const vp = document.querySelector('meta[name="viewport"]');
+    if (vp && !/maximum-scale/.test(vp.content)) vp.setAttribute('content', vp.content + ', maximum-scale=1, user-scalable=no');
+    const st = document.createElement('style');
+    st.textContent = 'html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}';
+    document.head.appendChild(st);
+    const stop = e => e.preventDefault();
+    document.addEventListener('gesturestart', stop, { passive: false });
+    document.addEventListener('gesturechange', stop, { passive: false });
+    document.addEventListener('gestureend', stop, { passive: false });
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    // double-tap zoom is turned off by touch-action above
+  })();
+
   // Offline support: one service worker for the whole hub.
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register(new URL('sw.js', root).href, { scope: root.pathname }).catch(() => { });
