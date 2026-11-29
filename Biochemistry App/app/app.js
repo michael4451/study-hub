@@ -121,10 +121,16 @@
     if (parts[0] === 'review') return reviewView();
     if (parts[0] === 'exam') return examSetup();
     if (parts[0] === 'search') return searchView(params.get('q') || '');
+    if (parts[0] === 'game') { $app.innerHTML = ''; return window.BIOGame ? window.BIOGame.view($app, parts.slice(1), BIOC) : notFound(); }
     if (parts[0] === 'figures') return parts[1] ? figureView(parts[1], decodeURIComponent(parts[2] || '')) : figuresView(params);
     notFound();
   }
   window.addEventListener('hashchange', route);
+  // helpers for the game (app/game.js)
+  const BIOC = {
+    get S() { return S; }, save, bump, route, today, rateCard, cardId, quizId, CHAPTERS, PARTS,
+    setKeys: f => { keyHandler = f || null; },
+  };
   function notFound() { h('<div class="empty">הדף לא נמצא. <a href="#/">חזרה לדף הבית</a></div>'); }
 
   /* ---------- figures & tables (cropped straight from the book on this device) ---------- */
@@ -293,6 +299,7 @@
       <div class="grid cols">
         <a class="card chcard" href="#/review"><h3>🔁 חזרה יומית</h3><span class="muted">${due} לחזרה · ${nw} חדשות. חזרה מרווחת על כל החומר.</span></a>
         <a class="card chcard" href="#/ch/${cont.n}"><h3>▶️ להמשיך ללמוד</h3><span class="muted">פרק ${cont.n}: ${cont.title}</span></a>
+        <a class="card chcard" href="#/game"><h3>🎮 מסע מטבולי</h3><span class="muted">משחק: בונים מסלולים מטבוליים, מתאימים מושגים ועוברים שלבים בכל פרק – בלי שעון.</span></a>
         <a class="card chcard" href="#/exam"><h3>📝 מבחן תרגול</h3><span class="muted">שאלות אמריקאיות מעורבות מהפרקים שתבחר/י (${quiz.length} שאלות במאגר).</span></a>
       </div>
       <h2>הפרקים</h2>

@@ -174,7 +174,7 @@
         A.H('div', {},
           A.H('div', { class: 'eyebrow' }, 'Game'),
           A.H('h1', { class: 'mt8' }, 'Synthesis Quest'),
-          A.H('p', { class: 'lede' }, 'Predict products, pick reagents, plan syntheses — against the clock. Everything you miss comes back until you know it.')),
+          A.H('p', { class: 'lede' }, 'Predict products, pick reagents, plan syntheses — at your own pace. Everything you miss comes back until you know it.')),
         A.H('div', { class: 'gq-rank' },
           A.H('div', { class: 'gq-rank-name' }, rk.name),
           A.H('div', { class: 'gq-xpbar' }, A.H('i', { style: { width: pct + '%' } })),
@@ -182,7 +182,7 @@
           A.H('button', { class: 'btn sm ghost', style: { marginTop: '6px' }, onclick: () => { g.sound = !g.sound; save(); A.route(); } }, g.sound ? '🔊 Sound on' : '🔇 Sound off'))),
       A.H('div', { class: 'gq-modes' },
         modeCard('⚗️', 'Synthesis Forge', 'Turn a starting compound into the target, one reagent at a time. The skill that makes orgo click.', () => location.hash = '#/game/forge', `${g.forge.solved} solved`),
-        modeCard('⚡', 'Reaction Rush', 'Endless rapid-fire products, reagents and concepts. Three lives. How far can you go?', () => location.hash = '#/game/rush', `best ${g.best.rush || 0}`),
+        modeCard('⚡', 'Reaction Rush', 'Endless products, reagents and concepts — no clock, take your time. Three lives. How far can you go?', () => location.hash = '#/game/rush', `best ${g.best.rush || 0}`),
         modeCard('📅', 'Daily puzzle', 'One Forge puzzle a day — same for everyone, new every morning.', () => location.hash = '#/game/daily', g.daily[today] ? '✓ solved today' : 'not solved yet'),
       ),
       A.H('h2', { class: 'mt24' }, 'Campaign'),
@@ -268,10 +268,9 @@
       if (done) return;
       cancelAnimationFrame(raf);
       const q = current(); const ok = i === q.correct;
-      const secs = (performance.now() - tStart) / 1000;
       answered++;
       $$('.gq-opt', card).forEach((b, j) => { b.disabled = true; if (j === q.correct) b.classList.add('right'); else if (j === i) b.classList.add('wrong'); });
-      if (q.id) A.St.grade(q.id, ok ? (secs < 8 ? 4 : 3) : 1);
+      if (q.id) A.St.grade(q.id, ok ? 4 : 1);
       A.St.addXP(ok ? 10 : 2, ok);
       award('first');
       if (ok) {
@@ -279,7 +278,7 @@
         g.bestCombo = Math.max(g.bestCombo, combo);
         if (combo >= 10) award('combo10'); if (combo >= 25) award('combo25');
         const mult = Math.min(5, 1 + Math.floor(combo / 3));
-        const pts = 100 * mult + (secs < 6 ? 50 : 0);
+        const pts = 100 * mult;
         score += pts; addXP(5 * mult);
         floatText(card.querySelector('.gq-opt.right'), `+${pts}${mult > 1 ? ' ×' + mult : ''}`, 'good');
         sfx('good'); hud();
@@ -345,7 +344,6 @@
     const refill = () => { pool = shuffle(questionsFor(chs, 60)); };
     runQuiz(main, {
       title: 'Reaction Rush', questions: [], hearts: 3, key: 'rush',
-      timer: n => Math.max(6, 16 - n * 0.3),
       endless: () => { if (!pool.length) refill(); return pool.shift(); },
       onDone: r => {
         g.best.rush = Math.max(g.best.rush || 0, r.right); addXP(r.right * 4);
@@ -517,9 +515,9 @@
       };
       next();
     } else {
-      // a concept gauntlet across the whole world, against the clock
+      // a concept gauntlet across the whole world
       runQuiz(main, {
-        title: `👑 Boss · World ${part}`, questions: questionsFor(w.chs, 15), hearts: 3, timer: 20,
+        title: `👑 Boss · World ${part}`, questions: questionsFor(w.chs, 15), hearts: 3, timer: null,
         onDone: r => { if (r.cleared) finishBoss(r.stars); },
       });
     }
