@@ -376,18 +376,61 @@ function sampleCloud(n, key, N = 12000, fitRadius = 1.7) {
   const scale = fitRadius / r95;
   let ymax = 0; for (let i = 0; i < 4000; i++) { const d = randDir(); const y = af(d[0], d[1], d[2]); ymax = Math.max(ymax, y * y); }
   ymax *= 1.05;
-  const pos = new Float32Array(N * 3), sign = new Int8Array(N);
+  const pos = new Float32Array(N * 3), sign = new Int8Array(N), amp = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     const u = Math.random(); let lo = 0, hi = steps;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cdf[m] < u) lo = m; else hi = m; }
     const r = rmax * (lo + (u - cdf[lo]) / ((cdf[hi] - cdf[lo]) || 1)) / steps;
     let d, y; do { d = randDir(); y = af(d[0], d[1], d[2]); } while (Math.random() * ymax > y * y);
     pos[3 * i] = d[0] * r * scale; pos[3 * i + 1] = d[1] * r * scale; pos[3 * i + 2] = d[2] * r * scale;
-    sign[i] = (radialR(n, l, r) * y) >= 0 ? 1 : -1;
+    const psi = radialR(n, l, r) * y; sign[i] = psi >= 0 ? 1 : -1; amp[i] = Math.abs(psi);
   }
-  return { pos, sign, n: N };
+  return { pos, sign, amp, n: N, scale, rmax };
 }
 function randDir() {
   const z = 2 * Math.random() - 1, p = 2 * Math.PI * Math.random(), s = Math.sqrt(1 - z * z);
   return [s * Math.cos(p), s * Math.sin(p), z];
+}
+
+/* Boundary surface of a hydrogen-like orbital: the surface |psi| = c around the outermost radial lobe,
+   with c chosen so the surface encloses ~90 % of the electron. Each lobe is a closed surface: an outer
+   sheet and an inner sheet (the side facing the nucleus) that meet at the lobe's rim. Drawn at the same
+   scale as the electron cloud (fitRadius), so shape and cloud views match. */
+function boundaryMesh(n, key, o = {}) {
+  const l = ANG[key].l, af = ANG[key].f, fit = o.fitRadius || 1.75, res = o.res || [56, 84];
+  const cl = sampleCloud(n, key, 6000, fit);
+  const sorted = Array.from(cl.amp).sort((a, b) => a - b);
+  const c = sorted[Math.floor(sorted.length * (o.outside ?? 0.1))] || 1e-9;
+  const S = 1600, rmax = cl.rmax, Rt = new Float64Array(S + 1);
+  for (let i = 0; i <= S; i++) Rt[i] = radialR(n, l, rmax * i / S);
+  // outermost radial lobe: from the last radial node outwards; its peak is where the rim closes
+  let i0 = 0; for (let i = 1; i <= S; i++) if (Rt[i] * Rt[i - 1] < 0) i0 = i;
+  let ip = i0; for (let i = i0; i <= S; i++) if (Math.abs(Rt[i]) > Math.abs(Rt[ip])) ip = i;
+  const peak = Math.abs(Rt[ip]), rPeak = rmax * ip / S;
+  const cross = (i, t) => { const a = Math.abs(Rt[i]), b = Math.abs(Rt[i + 1]); const f = a === b ? 0 : (t - a) / (b - a); return rmax * (i + Math.min(1, Math.max(0, f))) / S; };
+  const g = sphereGrid(res[0], res[1]), nv = g.n;
+  const verts = new Float32Array(nv * 6), ok = new Uint8Array(nv), sv = new Int8Array(nv);
+  for (let v = 0; v < nv; v++) {
+    const dx = g.dirs[3 * v], dy = g.dirs[3 * v + 1], dz = g.dirs[3 * v + 2], y = af(dx, dy, dz), ay = Math.abs(y);
+    let rin = rPeak, rout = rPeak;
+    sv[v] = (Rt[ip] * y) >= 0 ? 1 : -1;
+    if (ay > 1e-9 && peak * ay > c) {
+      const t = c / ay; ok[v] = 1;
+      let k = ip; while (k < S && Math.abs(Rt[k + 1]) >= t) k++; rout = k >= S ? rmax : cross(k, t);
+      k = ip; while (k > i0 && Math.abs(Rt[k - 1]) >= t) k--; rin = k <= i0 ? (l === 0 && i0 === 0 ? 0 : rmax * k / S) : cross(k - 1, t);
+    }
+    const so = rout * cl.scale, si = rin * cl.scale;
+    verts[3 * v] = dx * so; verts[3 * v + 1] = dy * so; verts[3 * v + 2] = dz * so;            // outer sheet
+    verts[3 * (nv + v)] = dx * si; verts[3 * (nv + v) + 1] = dy * si; verts[3 * (nv + v) + 2] = dz * si;   // inner sheet
+  }
+  const pos = o.pos || COLORS.pos, neg = o.neg || COLORS.neg, tris = [], rgb = [];
+  const inner = !(l === 0 && i0 === 0);   // 1s has no inner sheet (the lobe reaches the nucleus)
+  for (let t = 0; t < g.tris.length; t += 3) {
+    const a = g.tris[t], b = g.tris[t + 1], d = g.tris[t + 2];
+    if (!ok[a] && !ok[b] && !ok[d]) continue;
+    const col = (sv[a] + sv[b] + sv[d]) > 0 ? pos : neg;
+    tris.push(a, b, d); rgb.push(col[0], col[1], col[2]);
+    if (inner) { tris.push(nv + a, nv + d, nv + b); rgb.push(col[0], col[1], col[2]); }   // reversed winding: faces the nucleus
+  }
+  return { verts, tris: new Uint32Array(tris), rgb: new Uint8Array(rgb), alpha: o.alpha ?? 1, tag: o.tag };
 }

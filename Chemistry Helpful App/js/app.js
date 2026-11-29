@@ -186,7 +186,10 @@ function drawElOrbital() {
 function showOrbitalIn(v, n, key, mode) {
   v.meshes = []; v.points = null; v.balls = [{ p: [0, 0, 0], r: 0.05, color: [255, 255, 255] }]; v.labels = [];
   if (mode === 'cloud') v.points = sampleCloud(n, key, 11000, 1.75);
-  else v.meshes = [polarMesh(ANG[key].f, { size: 1.6, power: 2 })];
+  // boundary surface (encloses ~90 % of the electron) of the orbital's textbook shape: the lobes of the
+  // node-free orbital of the same type (n = l + 1). The cloud view shows the real size and inner radial nodes.
+  else { const odd = (n - ANG[key].l - 1) % 2 === 1;   // the outer lobe of n has this sign relative to the node-free orbital
+    v.meshes = [boundaryMesh(ANG[key].l + 1, key, { fitRadius: 1.6, pos: odd ? COLORS.neg : COLORS.pos, neg: odd ? COLORS.pos : COLORS.neg })]; }
   v.dirty();
 }
 
@@ -206,7 +209,7 @@ function fillRange(sub) {
   return zs.length ? `${SYMBOLS[zs[0] - 1]} → ${SYMBOLS[zs[zs.length - 1] - 1]}` : '—';
 }
 function initOrbitals() {
-  oViewer = new Viewer($('#oCanvas'), { radius: 2.2, auto: true, axes: 2 });
+  oViewer = new Viewer($('#oCanvas'), { radius: 2.3, auto: true, axes: 1.8 });
   $('#oAll').onchange = e => { OS.all = e.target.checked; updateOrbital(); };
   $('#oSlice').onchange = e => { OS.slice = e.target.checked; applyOrbFlags(); };
   $('#oAxes').onchange = applyOrbFlags; $('#oAuto').onchange = applyOrbFlags;
@@ -214,7 +217,7 @@ function initOrbitals() {
   updateOrbital();
 }
 function applyOrbFlags() {
-  const ax = $('#oAxes').checked ? 2 : 0, au = $('#oAuto').checked;
+  const ax = $('#oAxes').checked ? 1.8 : 0, au = $('#oAuto').checked;
   [oViewer, ...gridViewers].forEach(v => { v.axes = ax; v.slice = OS.slice ? 0.14 : 0; v.auto = au; v.dirty(); });
   if (gridViewers[0]) gridViewers[0].auto = au;
   gridViewers.slice(1).forEach(v => v.auto = false);
@@ -235,7 +238,7 @@ function updateOrbital() {
     $('#oCanvas').classList.add('hidden'); grid.classList.remove('hidden'); grid.innerHTML = '';
     ORB_KEYS[OS.l].forEach(k => {
       const c = document.createElement('div'); c.className = 'cellv'; c.innerHTML = `<canvas></canvas><span class="nm">${OS.n}${ANG[k].label}</span>`; grid.appendChild(c);
-      const v = new Viewer($('canvas', c), { radius: 2.0, axes: 1.8 }); gridViewers.push(v);
+      const v = new Viewer($('canvas', c), { radius: 2.3, axes: 1.8 }); gridViewers.push(v);
       showOrbitalIn(v, OS.n, k, OS.mode);
     });
     gridViewers.forEach(v => v.links = gridViewers.filter(w => w !== v));
