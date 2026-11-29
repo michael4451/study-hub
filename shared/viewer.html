@@ -20,8 +20,8 @@
   button:active { transform: scale(.96); }
   .pg { display: flex; align-items: center; gap: 4px; color: var(--mut); white-space: nowrap; }
   .pg input { width: 64px; text-align: center; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; }
-  #pages { padding: calc(64px + env(safe-area-inset-top)) 10px 80px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-  .page { background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); position: relative; max-width: 100%; }
+  #pages { padding: calc(64px + env(safe-area-inset-top)) 10px 80px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .page { background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); position: relative; flex: none; margin-inline: auto; }
   .page canvas { display: block; width: 100%; height: 100%; }
   .page .n { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--mut); }
   body.invert .page canvas { filter: invert(1) hue-rotate(180deg); }
@@ -49,6 +49,7 @@
 <script src="../Organic Chemistry Learning App/app/vendor/pdf.min.js"></script>
 <script src="books.js"></script>
 <script src="hub.js"></script>
+<script src="pinch.js"></script>
 <script>
 (async function () {
   'use strict';
@@ -104,7 +105,8 @@
   {
     const mk = (label, title, on, fn) => { const b = document.createElement('button'); b.textContent = label; b.title = title; if (on) b.className = 'primary'; b.onclick = fn; return b; };
     const pageNow = () => +$('pnum').value || 1;
-    const reopen = () => { const u = new URL(location.href); u.searchParams.set('page', pageNow()); location.replace(u.href); };
+    const reopen = () => {
+      try { localStorage.setItem('studyhub-viewer.szoom', 1); localStorage.setItem('studyhub-viewer.zoom', 1); } catch (e) { }   // fit = back to no zoom const u = new URL(location.href); u.searchParams.set('page', pageNow()); location.replace(u.href); };
     const box = document.createElement('span'); box.className = 'seg';
     box.append(
       mk('Fit page', 'Fit the whole page on screen', prefs.fit === 'page', () => { prefs.fit = 'page'; savePrefs(); reopen(); }),
@@ -124,17 +126,23 @@
     const d = document.createElement('div'); d.className = 'page';
     const num = document.createElement('span'); num.className = 'n'; d.appendChild(num);
     main.appendChild(d);
+    let v1 = null;
+    function layout() {
+      if (!v1) return 1;
+      const top = document.querySelector('header').offsetHeight + 12;
+      const availW = window.innerWidth - 20, availH = window.innerHeight - top - 30;
+      const scale = (prefs.fit === 'width' ? Math.min(availW, 1400) / v1.width : Math.min(availW / v1.width, availH / v1.height)) * zf;
+      d.style.width = (v1.width * scale) + 'px'; d.style.height = (v1.height * scale) + 'px';
+      return scale;
+    }
     async function draw() {
       const t = ++token;
       const page = await doc.getPage(cur); if (t !== token) return;
-      const v1 = page.getViewport({ scale: 1 });
-      const top = document.querySelector('header').offsetHeight + 12;
-      const availW = main.clientWidth - 20, availH = window.innerHeight - top - 30;
-      const scale = (prefs.fit === 'width' ? Math.min(availW, 1400) / v1.width : Math.min(availW / v1.width, availH / v1.height)) * zf;
+      v1 = page.getViewport({ scale: 1 });
+      const scale = layout();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const vp = page.getViewport({ scale: scale * dpr });
       const cv = document.createElement('canvas'); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
-      d.style.width = (v1.width * scale) + 'px'; d.style.height = (v1.height * scale) + 'px';
       try { await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; } catch (e) { return; }
       if (t !== token) return;
       const old = d.querySelector('canvas'); if (old) { old.width = old.height = 0; old.remove(); }
@@ -149,7 +157,8 @@
     $('next').onclick = () => go(cur + 1);
     $('pnum').onchange = () => go(+$('pnum').value);
     $('pnum').onkeydown = e => { if (e.key === 'Enter') { go(+$('pnum').value); $('pnum').blur(); } };
-    const setZ = z => { zf = Math.max(0.5, Math.min(4, z)); try { localStorage.setItem('studyhub-viewer.szoom', zf); } catch (e) { } draw(); };
+    const setZ = z => { zf = Math.max(0.5, Math.min(6, z)); try { localStorage.setItem('studyhub-viewer.szoom', zf); } catch (e) { } draw(); };
+    StudyPinch.attach(main, { pageSel: '.page', min: 0.5, max: 6, getZoom: () => zf, zoomBy: f => { zf = Math.max(0.5, Math.min(6, zf * f)); try { localStorage.setItem('studyhub-viewer.szoom', zf); } catch (e) { } layout(); draw(); } });
     $('zin').onclick = () => setZ(zf * 1.2);
     $('zout').onclick = () => setZ(zf / 1.2);
     let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 200); });
@@ -162,7 +171,7 @@
     let sx = null, sy = 0;
     main.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
     main.addEventListener('touchend', e => {
-      if (sx === null || (window.visualViewport && window.visualViewport.scale > 1.05)) return;
+      if (sx === null || d.offsetWidth > window.innerWidth + 4) return;   // zoomed in: swipes pan the page
       const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1));
     }, { passive: true });
@@ -174,7 +183,7 @@
   const first = (await doc.getPage(1)).getViewport({ scale: 1 });
   let zoom = 1;
   try { zoom = +localStorage.getItem('studyhub-viewer.zoom') || 1; } catch (e) { }
-  const baseW = () => Math.min(main.clientWidth - 20, 1000) * zoom;
+  const baseW = () => Math.min(window.innerWidth - 20, 1000) * zoom;
   const els = [];
   for (let i = 1; i <= N; i++) {
     const d = document.createElement('div');
@@ -194,7 +203,7 @@
     const d = els[n - 1]; const w = d.clientWidth;
     const r = rendered.get(n);
     if (r && r.w === w) return;
-    if (r) { r.task && r.task.cancel(); r.canvas.remove(); }
+    if (r) r.task && r.task.cancel();   // the old canvas stays on screen (stretched) until the sharp one is ready
     const entry = { w, canvas: document.createElement('canvas'), task: null };
     rendered.set(n, entry);
     try {
@@ -205,14 +214,17 @@
       const vp = page.getViewport({ scale: (w / vp1.width) * dpr });
       entry.canvas.width = Math.ceil(vp.width); entry.canvas.height = Math.ceil(vp.height);
       if (rendered.get(n) !== entry) return;
-      d.prepend(entry.canvas);
+      if (!d.querySelector('canvas')) d.prepend(entry.canvas);
       entry.task = page.render({ canvasContext: entry.canvas.getContext('2d'), viewport: vp });
       await entry.task.promise;
+      if (rendered.get(n) !== entry) return;
+      d.querySelectorAll('canvas').forEach(c => { if (c !== entry.canvas) { c.width = c.height = 0; c.remove(); } });
+      if (!entry.canvas.isConnected) d.prepend(entry.canvas);
     } catch (e) { if (e && e.name !== 'RenderingCancelledException') console.warn(e); }
   }
   function unload(n) {
     const r = rendered.get(n); if (!r) return;
-    r.task && r.task.cancel(); r.canvas.width = r.canvas.height = 0; r.canvas.remove(); rendered.delete(n);
+    r.task && r.task.cancel(); els[n - 1].querySelectorAll('canvas').forEach(c => { c.width = c.height = 0; c.remove(); }); rendered.delete(n);
   }
 
   let cur = 1;
@@ -257,12 +269,13 @@
   $('pnum').onkeydown = e => { if (e.key === 'Enter') { go(+$('pnum').value); $('pnum').blur(); } };
   function setZoom(z) {
     const p = currentPage();
-    zoom = Math.max(0.5, Math.min(3, z));
+    zoom = Math.max(0.5, Math.min(4, z));
     try { localStorage.setItem('studyhub-viewer.zoom', zoom); } catch (e) { }
     size(); [...rendered.keys()].forEach(unload); go(p); update();
   }
   $('zin').onclick = () => setZoom(zoom * 1.2);
   $('zout').onclick = () => setZoom(zoom / 1.2);
+  StudyPinch.attach(main, { pageSel: '.page', min: 0.5, max: 4, getZoom: () => zoom, zoomBy: f => { zoom = Math.max(0.5, Math.min(4, zoom * f)); try { localStorage.setItem('studyhub-viewer.zoom', zoom); } catch (e) { } size(); update(); } });
   let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => setZoom(zoom), 200); });
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;

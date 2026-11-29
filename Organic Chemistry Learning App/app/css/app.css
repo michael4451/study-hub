@@ -244,6 +244,7 @@ select, input[type="number"], input[type="text"], input[type="search"] {
 
 /* Reader */
 .reader { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 22px; align-items: start; }
+.reader > * { min-width: 0; }
 .toc { position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow: auto; padding-right: 6px; }
 .toc a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--ink2); text-decoration: none; font-size: 13px; line-height: 1.35; cursor: pointer; }
 .toc a:hover { background: var(--bg2); color: var(--ink); }
@@ -307,7 +308,9 @@ select, input[type="number"], input[type="text"], input[type="search"] {
   .nav a { padding: 7px 9px; }
   .nav a span.lbl { display: none; }
   .side-foot { display: flex; padding: 0; margin-left: auto; }
-  .hero, .reader { grid-template-columns: 1fr; }
+  .hero { grid-template-columns: 1fr; }
+  .reader { grid-template-columns: minmax(0, 1fr); }
+  .reader-bar { top: 51px; }   /* stay visible under the top menu bar */
   .toc { position: static; max-height: 220px; }
   .g3, .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   main { padding: 20px 16px 60px; }

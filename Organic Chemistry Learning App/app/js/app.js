@@ -745,8 +745,8 @@
     const pno = H('span', { class: 'pno' }, '1');
     const chipsBox = H('div', { class: 'pchips', style: { position: 'static', marginTop: '10px', justifyContent: 'center' } });
     const pageBox = H('div', { class: 'pagebox', style: { margin: '0 auto', position: 'relative' } }, canvas, pno);
-    const stage = H('div', { style: { padding: '10px 0 20px', touchAction: 'pan-y pinch-zoom' } }, pageBox, chipsBox);
-    const pagesBox = H('div', { class: 'single-pages' }, stage);
+    const stage = H('div', { style: { padding: '10px 0 20px' } }, pageBox, chipsBox);
+    const pagesBox = H('div', { class: 'single-pages', style: { overflowX: 'auto' } }, stage);
     const num = H('input', { type: 'number', min: 1, max: numPages, value: 1, style: { width: '64px', textAlign: 'center' }, onchange: () => goto(+num.value) });
     const navBox = H('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
       H('button', { class: 'btn sm', title: 'Previous page (←)', onclick: () => goto(cur - 1) }, '‹'), num, H('span', { class: 'muted', style: { fontSize: '13px' } }, '/ ' + numPages),
@@ -789,12 +789,12 @@
       if (!opts.keepTop && (P.fit === 'width' || Math.abs(window.scrollY - y) > 4)) window.scrollTo(0, Math.max(0, y));
       draw(); opts.onPage && opts.onPage(p);
     }
-    const zoom = f => { zoomF = Math.max(0.5, Math.min(4, zoomF * f)); draw(); };
+    const zoom = f => { zoomF = Math.max(0.5, Math.min(6, zoomF * f)); draw(); };
     // swipe left/right to turn pages (only when not zoomed in)
     let sx = null, sy = 0;
     stage.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
     stage.addEventListener('touchend', e => {
-      if (sx === null || (window.visualViewport && window.visualViewport.scale > 1.05)) return;
+      if (sx === null || pageBox.offsetWidth > pagesBox.clientWidth + 4) return;   // zoomed in: swipes pan the page
       const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goto(cur + (dx < 0 ? 1 : -1));
     }, { passive: true });
@@ -807,7 +807,9 @@
       H('button', { class: 'btn sm', onclick: () => zoom(1 / 1.15), title: 'Zoom out (−)' }, '−'),
       H('button', { class: 'btn sm', onclick: () => zoom(1.15), title: 'Zoom in (+)' }, '+'),
     );
-    cleanup = () => window.removeEventListener('resize', onResize);
+    // pinch zooms only the page, not the toolbar
+    const unpinch = window.StudyPinch ? StudyPinch.attach(pagesBox, { pageSel: '.pagebox', min: 0.5, max: 6, getZoom: () => zoomF, zoomBy: f => { zoomF = Math.max(0.5, Math.min(6, zoomF * f)); draw(); } }) : () => { };
+    cleanup = () => { window.removeEventListener('resize', onResize); unpinch(); };
     keyHandler = e => {
       if (e.key === '+' || e.key === '=') zoom(1.15); else if (e.key === '-') zoom(1 / 1.15);
       else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goto(cur + 1); }
@@ -822,7 +824,7 @@
     const fitW = Math.min(860, (main.clientWidth || 900) - (opts.toc ? 300 : 40));
     const fitP = Math.min(fitW, (window.innerHeight - 110) / (opts.ratio || (783.36 / 693.36)));
     let width = +(sessionStorage.getItem(zoomKey) || 0) || (readerPrefs().fit === 'page' ? fitP : fitW);
-    const pagesBox = H('div', { class: 'pages' });
+    const pagesBox = H('div', { class: 'pages', style: { overflowX: 'auto' } });
     const boxes = [];
     const io = new IntersectionObserver(entries => {
       for (const en of entries) {
@@ -833,7 +835,7 @@
     }, { rootMargin: '1400px 0px' });
     const ratio = opts.ratio || (783.36 / 693.36);
     function layout() {
-      for (const b of boxes) { b.style.width = width + 'px'; b.style.maxWidth = '100%'; b.style.aspectRatio = String(1 / ratio); if (b._r) { b._r = false; io.unobserve(b); io.observe(b); } }
+      for (const b of boxes) { b.style.width = width + 'px'; b.style.maxWidth = 'none'; b.style.aspectRatio = String(1 / ratio); if (b._r) { b._r = false; io.unobserve(b); io.observe(b); } }
     }
     for (let p = 1; p <= numPages; p++) {
       const chips = (opts.chips && opts.chips[p]) || [];
@@ -844,7 +846,7 @@
       boxes.push(b); pagesBox.append(b); io.observe(b);
     }
     layout();
-    const zoom = f => { width = Math.round(Math.max(380, Math.min(1500, width * f))); sessionStorage.setItem(zoomKey, width); const cur = currentPage(); layout(); goto(cur); };
+    const zoom = f => { width = Math.round(Math.max(260, Math.min(3400, width * f))); sessionStorage.setItem(zoomKey, width); const cur = currentPage(); layout(); goto(cur); };
     function currentPage() { let best = 1; for (const b of boxes) { if (b.getBoundingClientRect().top < 140) best = +b.dataset.p; } return best; }
     function goto(p) { const b = $('#pg' + p, pagesBox); if (b) window.scrollTo(0, b.getBoundingClientRect().top + window.scrollY - 70); }
     const bar = H('div', { class: 'reader-bar' },
@@ -854,7 +856,8 @@
       H('button', { class: 'btn sm', onclick: () => zoom(1 / 1.15), title: 'Zoom out (−)' }, '−'),
       H('button', { class: 'btn sm', onclick: () => zoom(1.15), title: 'Zoom in (+)' }, '+'),
     );
-    cleanup = () => io.disconnect();
+    const unpinch = window.StudyPinch ? StudyPinch.attach(pagesBox, { pageSel: '.pagebox', min: 0.3, max: 4, getZoom: () => width / 860, zoomBy: f => { width = Math.round(Math.max(260, Math.min(3400, width * f))); sessionStorage.setItem(zoomKey, width); layout(); } }) : () => { };
+    cleanup = () => { io.disconnect(); unpinch(); };
     keyHandler = e => { if (e.key === '+' || e.key === '=') zoom(1.15); else if (e.key === '-') zoom(1 / 1.15); };
     return { bar, pagesBox, goto, currentPage };
   }

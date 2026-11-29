@@ -79,12 +79,12 @@ textarea{width:100%;resize:vertical;font-family:var(--mono);font-size:13px;line-
 .star{color:#e7b416}
 /* problem view */
 .pv{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(360px,.9fr);height:100vh}
-.pv .book{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel2)}
+.pv .book{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--panel2)}
 .toolbar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
 .toolbar .sp{flex:1}
-.pdfwrap{position:relative;flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.pdfwrap{position:relative;flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .pdfwrap canvas{background:#fff;box-shadow:var(--shadow);border-radius:4px;max-width:none}
-.pdfwrap .pg{position:relative}
+.pdfwrap .pg{position:relative;margin-inline:auto}
 .pdfwrap .mark{position:absolute;left:-8px;width:4px;border-radius:2px;background:var(--accent)}
 .pv .side{overflow:auto;padding:20px 22px 60px}
 .status{display:flex;gap:6px;flex-wrap:wrap}
@@ -133,7 +133,7 @@ table.mt td{padding:4px 8px;border:1px solid var(--line)}
   aside.open{transform:none}
   .menu-btn{display:inline-flex;position:fixed;top:10px;left:10px;z-index:30}
   .wrap{padding:56px 16px 50px}
-  .pv{grid-template-columns:1fr;height:auto}
+  .pv{grid-template-columns:minmax(0,1fr);height:auto}
   .pv .book{height:70vh;border-right:0;border-bottom:1px solid var(--line)}
   .pv .book .toolbar{padding-left:60px}
   .g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:1fr}
@@ -173,6 +173,7 @@ table.mt td{padding:4px 8px;border:1px solid var(--line)}
 <script src="data/chA.js"></script>
 <script src="data/equations.js"></script>
 <script src="tools.js"></script>
+<script src="../../shared/pinch.js"></script>
 <script src="app.js"></script>
 <script src="../../shared/hub.js"></script>
 </body>

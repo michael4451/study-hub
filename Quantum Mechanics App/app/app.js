@@ -159,9 +159,12 @@ async function renderPages(container, first, _unused, scale, findText, onPage) {
       div.style.width = css.width + 'px'; div.style.height = css.height + 'px';
       const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
       cv.style.width = css.width + 'px'; cv.style.height = css.height + 'px';
-      entry.cv = cv; div.prepend(cv);
+      entry.cv = cv; if (!div.querySelector('canvas')) div.prepend(cv);
       entry.task = page.render({ canvasContext: cv.getContext('2d'), viewport: vp });
       await entry.task.promise;
+      if (drawn.get(n) !== entry) return;
+      div.querySelectorAll('canvas').forEach(c => { if (c !== cv) { c.width = c.height = 0; c.remove(); } });
+      if (!cv.isConnected) div.prepend(cv);
       if (findText && n === first && !target) {
         const items = (await page.getTextContent()).items;
         const re = new RegExp('Problem\\s*' + findText.replace('.', '\\.') + '(?!\\d)');
@@ -182,7 +185,7 @@ async function renderPages(container, first, _unused, scale, findText, onPage) {
   function drop(n) {
     const e = drawn.get(n); if (!e) return;
     e.task && e.task.cancel();
-    if (e.cv) { e.cv.width = e.cv.height = 0; e.cv.remove(); }
+    divs[n - 1].querySelectorAll('canvas').forEach(c => { c.width = c.height = 0; c.remove(); });
     drawn.delete(n);
   }
   function pageAt(y) {
@@ -205,8 +208,15 @@ async function renderPages(container, first, _unused, scale, findText, onPage) {
   }
   container.onscroll = update;
   const goTo = n => { n = Math.max(1, Math.min(N, n)); container.scrollTop = divs[n - 1].offsetTop - 14; update(); };
+  // zoom by f right away (stretching what is drawn), then redraw sharp
+  function rescale(f) {
+    scale *= f;
+    for (const d of divs) stretch(d, f);
+    for (const [n, e] of [...drawn]) { e.task && e.task.cancel(); drawn.delete(n); }
+    update();
+  }
   goTo(first);
-  return { goTo, current, numPages: N };
+  return { goTo, current, rescale, numPages: N };
 }
 
 /* ---------- navigation ---------- */
@@ -478,7 +488,7 @@ function setReaderPref(k, v) { try { localStorage.setItem('qm-reader', JSON.stri
 
 /* One page at a time, sized to fit the page (or its width) in the container. */
 let singleToken = 0;
-async function renderSingle(container, n, zoomF, fit, marks) {
+async function renderSingle(container, n, zoomF, fit, marks, keep) {
   const token = ++singleToken;
   let doc;
   try { doc = await loadPdf(); } catch (e) { container.innerHTML = e.message === 'need-file' ? needBookHTML() : `<div class="drop">${esc(e.message)}</div>`; return null; }
@@ -503,11 +513,17 @@ async function renderSingle(container, n, zoomF, fit, marks) {
     band.style.cssText = `position:absolute;left:0;right:0;top:${m[0] * scale}px;height:${(m[1] - m[0]) * scale}px;background:rgba(124,92,255,.10);pointer-events:none`;
     div.appendChild(band);
   }
+  const sl = container.scrollLeft, stp = container.scrollTop;
   container.innerHTML = ''; container.appendChild(div); container.scrollTop = 0;
-  if (marks && marks.length && fit === 'width') container.scrollTop = Math.max(0, marks[0][0] * scale - 80);
+  if (keep) { container.scrollLeft = sl; container.scrollTop = stp; }
+  else if (marks && marks.length && fit === 'width') container.scrollTop = Math.max(0, marks[0][0] * scale - 80);
   return { n, numPages: doc.numPages };
 }
 
+/* multiply an element's (and its children's) pixel sizes by f – instant zoom before a sharp redraw */
+function stretch(el, f) {
+  for (const e of [el, ...el.children]) for (const k of ['width', 'height', 'top']) { const v = parseFloat(e.style[k]); if (e.style[k].endsWith('px') && !isNaN(v)) e.style[k] = (v * f) + 'px'; }
+}
 function readerToolbarHTML() {
   const P = readerPrefs();
   return `<span class="row" style="gap:4px">
@@ -524,7 +540,7 @@ function onSwipe(el, fn) {
   let sx = null, sy = 0;
   el.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else sx = null; }, { passive: true });
   el.addEventListener('touchend', e => {
-    if (sx === null || (window.visualViewport && window.visualViewport.scale > 1.05)) return;
+    if (sx === null || el.scrollWidth > el.clientWidth + 4) return;   // zoomed in: swipes pan the page
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) fn(dx < 0 ? 1 : -1);
   }, { passive: true });
@@ -532,11 +548,11 @@ function onSwipe(el, fn) {
 let readerKeys = null;
 document.addEventListener('keydown', e => { if (readerKeys && !(e.target.matches && e.target.matches('input, textarea, select, [contenteditable]'))) readerKeys(e); });
 
-let bookPage = 26, bookZoom = 1, bookMarks = null;
+let bookPage = 26, bookZoom = 1, bookMarks = null, bookPinch = null;
 function viewBook(page) {
   if (page) bookPage = page;
   const P = readerPrefs();
-  main.innerHTML = `<div class="pv" style="grid-template-columns:1fr"><div class="book" style="height:100vh">
+  main.innerHTML = `<div class="pv" style="grid-template-columns:minmax(0,1fr)"><div class="book" style="height:100vh">
     <div class="toolbar" style="flex-wrap:wrap">
       <button class="btn sm" id="bp" title="Previous page (←)">◀</button><input type="number" id="bn" value="${bookPage}" style="width:76px"><span class="muted" style="font-size:13px" id="btot"></span><button class="btn sm" id="bx" title="Next page (→)">▶</button>
       <span class="muted" style="font-size:13px" id="bt"></span>
@@ -548,9 +564,10 @@ function viewBook(page) {
   const label = n => { if (!document.body.contains(pw)) return; bookPage = n; $('#bn').value = n; history.replaceState(null, '', '#/book/' + n); $('#bt').textContent = 'book p. ' + (n - 13); };
   let go, cur;
   if (P.mode === 'single') {
-    const show = n => renderSingle(pw, n, bookZoom, P.fit, bookMarks && bookMarks.page === n ? bookMarks.marks : null).then(r => { if (r) { total = r.numPages; $('#btot').textContent = '/ ' + total; label(r.n); } });
+    const show = (n, keep) => renderSingle(pw, n, bookZoom, P.fit, bookMarks && bookMarks.page === n ? bookMarks.marks : null, keep).then(r => { if (r) { total = r.numPages; $('#btot').textContent = '/ ' + total; label(r.n); } });
     go = n => { n = Math.max(1, n | 0); if (total) n = Math.min(total, n); label(n); show(n); };
     cur = () => bookPage;
+    go.show = show;
     onSwipe(pw, d => go(cur() + d));
     readerKeys = e => {
       if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(cur() + 1); }
@@ -572,6 +589,18 @@ function viewBook(page) {
   bindReaderToolbar(main, rerender);
   const zoom = f => { bookZoom = Math.max(0.4, Math.min(4, bookZoom * f)); rerender(); };
   $('#zi').onclick = () => zoom(1.15); $('#zo').onclick = () => zoom(1 / 1.15);
+  // pinch zooms only the pages, not the toolbar
+  if (bookPinch) bookPinch();
+  bookPinch = null;
+  if (window.StudyPinch) {
+    const detach = bookPinch = StudyPinch.attach(pw, { pageSel: '.pg', min: 0.4, max: 6, getZoom: () => bookZoom, zoomBy: f => {
+      bookZoom = Math.max(0.4, Math.min(6, bookZoom * f));
+      if (P.mode === 'single') { const d = pw.querySelector('.pg'); if (d) stretch(d, f); go.show(cur(), true); }
+      else if (view && view.rescale) view.rescale(f);
+    } });
+    const stop = () => { if (!document.body.contains(pw)) { detach(); if (bookPinch === detach) bookPinch = null; window.removeEventListener('hashchange', stop); } };
+    window.addEventListener('hashchange', stop);
+  }
   label(bookPage);
   if (P.mode === 'single') go(bookPage); else go.open();
 }
