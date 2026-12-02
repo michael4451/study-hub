@@ -48,6 +48,8 @@
     match: ['🧩', 'מתאים/ה מושלם/ת', 'ערכת התאמות בלי טעות'],
     mara20: ['🏃', 'סבולת', '20 תשובות נכונות במרתון'],
     mara50: ['🏅', 'מרתוניסט/ית', '50 תשובות נכונות במרתון'],
+    lab1: ['🧪', 'חוקר/ת', 'משלימים מעבדה חיה'],
+    labAll: ['🔬', 'ראש/ת מעבדה', 'משלימים את כל המעבדות'],
     daily: ['📅', 'יומי', 'פותרים אתגר יומי'],
   };
   function award(key) {
@@ -197,6 +199,7 @@
           E('div', { class: 'muted', style: { fontSize: '.8rem' } }, `${g.xp.toLocaleString()} XP${rk.next ? ` · עוד ${(rk.next[0] - g.xp).toLocaleString()} ל"${rk.next[1]}"` : ''} · ⭐ ${totalStars()} · רצף שיא ×${g.bestCombo}`),
           E('button', { class: 'btn', style: { marginTop: '8px', padding: '5px 12px', fontSize: '.85rem' }, onclick: () => { g.sound = !g.sound; save(); A.route(); } }, g.sound ? '🔊 צלילים פועלים' : '🔇 צלילים כבויים'))),
       E('div', { class: 'bq-modes' },
+        modeCard('🧪', 'מעבדה חיה', 'חדש: שש סימולציות – מזיזים פרוטונים, חותכים חלבונים, מכווננים אנזימים ומרעילים את שרשרת הנשימה.', '#/game/lab', `${Object.keys(g.labs || {}).length}/${window.BIOLabs ? BIOLabs.total : 0} מעבדות`),
         modeCard('🧭', 'בונה המסלולים', 'גליקוליזה, מעגל קרבס, β-אוקסידציה, מעגל האוראה ועוד: בוחרים את האנזים ואת התוצר בכל שלב.', '#/game/path', `${pathsDone}/${PATHS.length} מסלולים במצב מלא`),
         modeCard('🧩', 'התאמות', 'חומצות אמיניות, ויטמינים, קינטיקה, בקרה ואיתות – מתאימים זוגות.', '#/game/match', `${Object.keys(g.match).length}/${MATCH.length} ערכות`),
         modeCard('🏃', 'מרתון', 'שאלות ללא סוף מכל החומר. שלושה לבבות. כמה רחוק תגיע/י?', '#/game/marathon', `שיא: ${g.best.marathon || 0}`),
@@ -593,6 +596,7 @@
       if (a === 'marathon') return viewMarathon(main);
       if (a === 'path') return b ? viewPath(main, b, c) : viewPathMenu(main);
       if (a === 'match') return b ? viewMatch(main, b) : viewMatchMenu(main);
+      if (a === 'lab' && window.BIOLabs) return window.BIOLabs.view(main, b, A, { E, G, sfx, confetti, addXP, award });
       if (a === 'daily') return viewDaily(main);
       viewHub(main);
     },
