@@ -225,7 +225,7 @@ function buildNav() {
   const cur = location.hash || '#/';
   const item = (href, html) => `<button data-h="${href}" class="${cur === href || (href !== '#/' && cur.startsWith(href + '/')) ? 'on' : ''}">${html}</button>`;
   let h = item('#/', '<span class="num">⌂</span>Dashboard') + item('#/problems', '<span class="num">✎</span>All problems') +
-    item('#/book', '<span class="num">❐</span>Read the book') + item('#/eq', '<span class="num">( )</span>Equations') + item('#/tools', '<span class="num">ƒ</span>Tools & solvers') +
+    item('#/book', '<span class="num">❐</span>Read the book') + item('#/eq', '<span class="num">( )</span>Equations') + item('#/lab', '<span class="num">⚗</span>Quantum Lab (game)') + item('#/tools', '<span class="num">ƒ</span>Tools & solvers') +
     item('#/formulas', '<span class="num">Σ</span>Formula sheet');
   let part = '';
   for (const c of chapters) {
@@ -248,6 +248,7 @@ function route() {
   if (h[0] === 'p') return viewProblem(decodeURIComponent(h[1]));
   if (h[0] === 'problems') return viewAll();
   if (h[0] === 'book') return viewBook(+h[1] || null);
+  if (h[0] === 'lab') return QMLab.view(main, h[1], { get store() { return store; }, save });
   if (h[0] === 'tools') return QMTools.view(main, h[1]);
   if (h[0] === 'formulas') return viewFormulas();
   viewDash();

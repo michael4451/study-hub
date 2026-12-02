@@ -142,6 +142,23 @@ table.mt td{padding:4px 8px;border:1px solid var(--line)}
   .seclist{columns:1}
   .formula{grid-template-columns:1fr}
 }
+/* Quantum Lab */
+.ql{max-width:860px}.ql-top h1{flex:1;font-size:22px;margin:0}
+.ql-menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.ql-card{display:flex;gap:14px;text-decoration:none;color:var(--ink)}.ql-card:hover{border-color:var(--accent)}
+.ql-card p{margin:4px 0 6px;color:var(--muted);font-size:13.5px}.ql-card small{color:var(--accent);font-weight:600}.ql-icon{font-size:30px;line-height:1.1}
+.ql-q{font-size:16.5px;margin:14px 0}
+.ql-stage{display:grid;gap:12px;justify-items:center}.ql-stage.locked .ql-slider,.ql-stage.locked button{pointer-events:none;opacity:.55}
+.ql-act{justify-content:center;margin:14px 0}.ql-act .btn{padding:10px 22px;font-size:15px}
+.ql-msg{padding:12px 14px;border-radius:12px;background:var(--panel2)}.ql-msg.good{background:var(--good-soft)}.ql-msg.bad{background:var(--bad-soft)}
+.ql-graph{width:min(700px,100%);height:auto}.ql-dialsvg{width:210px}
+.ql-axis{stroke:var(--muted);opacity:.6}.ql-ax{fill:var(--muted);font-size:12px}
+.ql-curve{fill:none;stroke-width:2.6}.ql-curve.mine{stroke:var(--accent)}.ql-curve.target{stroke:var(--bad);stroke-width:5;opacity:.55}.ql-curve.ref{stroke:var(--muted);stroke-dasharray:6 5}
+.ql-mark{stroke:var(--warn);stroke-width:2}.ql-bump{stroke:var(--warn);stroke-width:7;opacity:.6}
+.ql-mag{fill:var(--panel2);stroke:var(--accent)}.ql-up{fill:var(--accent)}.ql-dn{fill:var(--bad)}.ql-needle{stroke:var(--accent);stroke-width:4;stroke-linecap:round}
+.ql-slider{display:grid;grid-template-columns:1fr auto;width:min(560px,100%)}.ql-track{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+.ql-range{flex:1;min-width:0;height:38px;accent-color:var(--accent)}.ql-track .btn{width:38px;height:36px;justify-content:center;font-size:18px}
+.ql-info{text-align:center}.ql-big{font-size:42px;color:var(--warn);letter-spacing:4px}
 </style>
 <link rel="apple-touch-icon" href="../../icons/icon-180.png">
 </head>
@@ -175,6 +192,7 @@ table.mt td{padding:4px 8px;border:1px solid var(--line)}
 <script src="data/chA.js"></script>
 <script src="data/equations.js"></script>
 <script src="tools.js"></script>
+<script src="lab.js"></script>
 <script src="../../shared/pinch.js"></script>
 <script src="../../shared/annotate.js"></script>
 <script src="app.js"></script>
